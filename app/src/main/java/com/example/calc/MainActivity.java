@@ -2,6 +2,7 @@
 package com.example.calc;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.*;
 import android.view.*;
@@ -40,7 +41,6 @@ public class MainActivity extends Activity {
         LinearLayout upper = new LinearLayout(this);
         upper.setOrientation(LinearLayout.VERTICAL);
 
-        // نوار بالایی
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
 
@@ -90,7 +90,6 @@ public class MainActivity extends Activity {
         upperParams.setMargins(0, 0, 0, dp(8));
         root.addView(upper, upperParams);
 
-        // چیدمان دکمه‌ها
         String[][] keys = {
             {"AC", "±", "%", "÷"},
             {"7", "8", "9", "×"},
@@ -107,7 +106,6 @@ public class MainActivity extends Activity {
             row.setClipToPadding(false);
 
             for (String k : line) {
-                boolean equal = k.equals("=");
                 KeyView key = new KeyView(k);
 
                 key.setOnClickListener(v -> {
@@ -128,7 +126,7 @@ public class MainActivity extends Activity {
 
                 float weight = 1f;
                 if (k.equals("0")) weight = 1.35f;
-                if (equal) weight = 1.65f;
+                if (k.equals("=")) weight = 1.65f;
 
                 LinearLayout.LayoutParams p =
                     new LinearLayout.LayoutParams(0, -1, weight);
@@ -144,7 +142,7 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
-    // آیکون‌های تاریخچه و تنظیمات
+    // آیکون تاریخچه و تنظیمات
     class IconView extends View {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         boolean gear;
@@ -206,6 +204,7 @@ public class MainActivity extends Activity {
         }
     }
 
+    // طراحی دکمه‌ها
     class KeyView extends View {
 
         String label;
@@ -249,13 +248,9 @@ public class MainActivity extends Activity {
                     cx + radius, cy + radius);
             }
 
-            // رنگ زمینه
-            int base = equal ? ORANGE : Color.WHITE;
-
+            // سایه بیرونی
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(base);
-
-            // سایه بیرونی قوی، بدون بریدگی تیز
+            paint.setColor(equal ? ORANGE : Color.WHITE);
             paint.setShadowLayer(
                 dp(15), dp(4), dp(6),
                 Color.argb(125, 48, 50, 75));
@@ -268,7 +263,7 @@ public class MainActivity extends Activity {
 
             paint.clearShadowLayer();
 
-            // سایه روشن بالای دکمه
+            // سایه روشن بالا
             paint.setShadowLayer(
                 dp(9), -dp(3), -dp(3),
                 Color.argb(210, 255, 255, 255));
@@ -281,44 +276,36 @@ public class MainActivity extends Activity {
 
             paint.clearShadowLayer();
 
-            // گرادیان نارنجی با زرد کم
-            LinearGradient surfaceGradient =
-                new LinearGradient(
+            // سطح دکمه
+            if (equal) {
+                paint.setShader(new LinearGradient(
                     r.left, r.top, r.right, r.bottom,
                     Color.rgb(255, 145, 42),
                     Color.rgb(255, 190, 65),
-                    Shader.TileMode.CLAMP);
-
-            if (equal) {
-                paint.setShader(surfaceGradient);
-                if (pill) {
-                    canvas.drawRoundRect(r, radius, radius, paint);
-                } else {
-                    canvas.drawCircle(cx, cy, radius, paint);
-                }
-                paint.setShader(null);
+                    Shader.TileMode.CLAMP));
             } else {
+                paint.setShader(null);
                 paint.setColor(Color.WHITE);
-                if (pill) {
-                    canvas.drawRoundRect(r, radius, radius, paint);
-                } else {
-                    canvas.drawCircle(cx, cy, radius, paint);
-                }
             }
 
-            // عمق داخلی ملایم در پایین دکمه
+            if (pill) {
+                canvas.drawRoundRect(r, radius, radius, paint);
+            } else {
+                canvas.drawCircle(cx, cy, radius, paint);
+            }
+
+            paint.setShader(null);
+
+            // عمق داخلی ملایم
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(dp(2.2f));
 
-            LinearGradient innerGradient =
-                new LinearGradient(
-                    cx, cy + radius * 0.45f,
-                    cx, cy + radius,
-                    Color.argb(0, 80, 80, 100),
-                    Color.argb(55, 65, 65, 85),
-                    Shader.TileMode.CLAMP);
-
-            paint.setShader(innerGradient);
+            paint.setShader(new LinearGradient(
+                cx, cy + radius * 0.45f,
+                cx, cy + radius,
+                Color.argb(0, 80, 80, 100),
+                Color.argb(55, 65, 65, 85),
+                Shader.TileMode.CLAMP));
 
             if (pill) {
                 canvas.drawRoundRect(r, radius, radius, paint);
@@ -344,7 +331,6 @@ public class MainActivity extends Activity {
 
             } else if (isOperator()) {
                 paint.setTextSize(d * 0.58f);
-
                 paint.setShader(new LinearGradient(
                     cx - radius, cy - radius,
                     cx + radius, cy + radius,
@@ -364,6 +350,7 @@ public class MainActivity extends Activity {
         }
     }
 
+    // عملکرد ماشین حساب
     void press(String k) {
 
         if (k.equals("AC")) {
@@ -434,6 +421,7 @@ public class MainActivity extends Activity {
         expressionView.setText(expression);
     }
 
+    // تاریخچه
     void showHistory() {
         if (history.isEmpty()) {
             new AlertDialog.Builder(this)
@@ -465,6 +453,7 @@ public class MainActivity extends Activity {
             .show();
     }
 
+    // تنظیمات
     void showSettings() {
         String[] options = {
             "پاک کردن تاریخچه محاسبات",
@@ -497,6 +486,7 @@ public class MainActivity extends Activity {
     String format(double n) {
         if (n == (long)n)
             return String.valueOf((long)n);
+
         return String.valueOf(n);
     }
 }
