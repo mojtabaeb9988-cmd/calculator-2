@@ -14,9 +14,9 @@ public class MainActivity extends Activity {
     boolean newInput = false;
     TextView display;
 
-    final int BG = Color.rgb(242, 244, 249);
-    final int PURPLE = Color.rgb(145, 75, 235);
-    final int DARK = Color.rgb(40, 42, 53);
+    final int BG = Color.rgb(245, 246, 251);
+    final int PURPLE = Color.rgb(139, 76, 231);
+    final int DARK = Color.rgb(39, 42, 55);
 
     @Override
     public void onCreate(Bundle b) {
@@ -24,21 +24,31 @@ public class MainActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(16, 22, 16, 18);
+        root.setPadding(18, 24, 18, 18);
         root.setBackgroundColor(BG);
         root.setClipChildren(false);
         root.setClipToPadding(false);
 
+        LinearLayout screen = new LinearLayout(this);
+        screen.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        screen.setPadding(18, 12, 18, 12);
+
         display = new TextView(this);
         display.setText("0");
-        display.setTextSize(54);
+        display.setTextSize(58);
         display.setTextColor(DARK);
         display.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        display.setPadding(12, 10, 18, 10);
-        display.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        display.setTypeface(Typeface.create("sans-serif-light", 0));
+        display.setSingleLine(true);
+        display.setTextDirection(View.TEXT_DIRECTION_LTR);
 
-        root.addView(display,
-            new LinearLayout.LayoutParams(-1, 0, 1.6f));
+        screen.addView(display,
+            new LinearLayout.LayoutParams(-1, -1));
+
+        LinearLayout.LayoutParams screenParams =
+            new LinearLayout.LayoutParams(-1, 0, 1.45f);
+        screenParams.setMargins(0, 0, 0, 15);
+        root.addView(screen, screenParams);
 
         String[][] keys = {
             {"AC", "±", "%", "÷"},
@@ -57,22 +67,20 @@ public class MainActivity extends Activity {
 
             for (String k : line) {
                 boolean special = "+−×÷=".contains(k);
-
                 KeyView key = new KeyView(k, special);
 
                 key.setOnClickListener(v -> {
                     v.animate()
-                        .scaleX(0.91f)
-                        .scaleY(0.91f)
-                        .setDuration(70)
+                        .scaleX(0.92f)
+                        .scaleY(0.92f)
+                        .setDuration(75)
                         .withEndAction(() ->
                             v.animate()
                                 .scaleX(1f)
                                 .scaleY(1f)
-                                .setDuration(100)
+                                .setDuration(130)
                                 .start())
                         .start();
-
                     press(k);
                 });
 
@@ -111,56 +119,82 @@ public class MainActivity extends Activity {
             float w = getWidth();
             float h = getHeight();
 
-            float d = Math.min(w, h) - 13;
+            float d = Math.min(w, h) - 22;
             float cx = w / 2f;
             float cy = h / 2f;
 
-            float left = cx - d / 2f;
-            float right = cx + d / 2f;
-            float top = cy - d / 2f;
-            float bottom = cy + d / 2f;
+            boolean pill = label.equals("0");
 
-            float radius = label.equals("0") ? d / 2f : d / 2f;
+            RectF r;
 
-            RectF shape = new RectF(left, top, right, bottom);
-
-            if (label.equals("0")) {
-                shape.left = 5;
-                shape.right = w - 5;
+            if (pill) {
+                r = new RectF(5, cy - d / 2f,
+                        w - 5, cy + d / 2f);
+            } else {
+                r = new RectF(cx - d / 2f, cy - d / 2f,
+                        cx + d / 2f, cy + d / 2f);
             }
 
-            int base = special ? PURPLE : Color.rgb(250, 251, 255);
+            float radius = pill ? d / 2f : d / 2f;
+            int base = special ? PURPLE :
+                    Color.rgb(250, 251, 255);
 
-            // سایه تیره در پایین و راست
-            paint.setColor(base);
+            // سایه پایین و راست
             paint.setStyle(Paint.Style.FILL);
-            paint.setShadowLayer(11, 5, 6,
-                Color.argb(65, 65, 70, 90));
-            canvas.drawRoundRect(shape, radius, radius, paint);
-
-            // سایه روشن در بالا و چپ
-            paint.clearShadowLayer();
-            paint.setShadowLayer(9, -4, -4,
-                Color.argb(210, 255, 255, 255));
-            canvas.drawRoundRect(shape, radius, radius, paint);
-
-            paint.clearShadowLayer();
-
-            // سطح اصلی دکمه
             paint.setColor(base);
-            canvas.drawRoundRect(shape, radius, radius, paint);
+            paint.setShadowLayer(13, 6, 7,
+                    Color.argb(65, 75, 78, 105));
+            canvas.drawRoundRect(r, radius, radius, paint);
 
-            // نوشته
+            // سایه روشن بالا و چپ
+            paint.clearShadowLayer();
+            paint.setShadowLayer(10, -5, -5,
+                    Color.argb(230, 255, 255, 255));
+            canvas.drawRoundRect(r, radius, radius, paint);
+
+            paint.clearShadowLayer();
+
+            // سطح گرادیانی دکمه
+            LinearGradient gradient;
+
+            if (special) {
+                gradient = new LinearGradient(
+                    r.left, r.top, r.right, r.bottom,
+                    Color.rgb(164, 111, 247),
+                    Color.rgb(119, 52, 211),
+                    Shader.TileMode.CLAMP);
+            } else {
+                gradient = new LinearGradient(
+                    r.left, r.top, r.right, r.bottom,
+                    Color.WHITE,
+                    Color.rgb(243, 245, 251),
+                    Shader.TileMode.CLAMP);
+            }
+
+            paint.setShader(gradient);
+            canvas.drawRoundRect(r, radius, radius, paint);
+            paint.setShader(null);
+
+            // خط ظریف لبه
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.2f);
+            paint.setColor(special ?
+                    Color.argb(100, 255, 255, 255) :
+                    Color.rgb(255, 255, 255));
+            canvas.drawRoundRect(r, radius, radius, paint);
+            paint.setStyle(Paint.Style.FILL);
+
+            // نوشته دکمه
             paint.setColor(special ? Color.WHITE : DARK);
-            paint.setTextSize(label.length() > 2 ? 19 : 25);
-            paint.setTypeface(Typeface.create(
-                "sans-serif-medium", Typeface.NORMAL));
             paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTextSize(label.length() > 2 ? 19 : 26);
+            paint.setTypeface(Typeface.create(
+                    "sans-serif-medium", Typeface.NORMAL));
 
             Paint.FontMetrics fm = paint.getFontMetrics();
-            float textY = cy - (fm.ascent + fm.descent) / 2f;
+            float ty = cy - (fm.ascent + fm.descent) / 2f;
 
-            canvas.drawText(label, cx, textY, paint);
+            canvas.drawText(label, cx, ty, paint);
         }
     }
 
