@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
     }
 
     void press(String k) {
+
         if (k.equals("AC")) {
             input = "0";
             op = "";
@@ -98,6 +99,7 @@ public class MainActivity extends Activity {
             input = String.valueOf(Double.parseDouble(input) / 100);
 
         } else if (k.equals("=")) {
+
             double n = Double.parseDouble(input);
 
             if (op.equals("+")) first += n;
@@ -117,9 +119,13 @@ public class MainActivity extends Activity {
             op = "";
 
         } else {
+
             first = Double.parseDouble(input);
             op = k;
             input = "0";
+
+            display.setText(String.valueOf(first));
+            return;
         }
 
         display.setText(input);
