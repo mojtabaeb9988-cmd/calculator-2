@@ -90,7 +90,6 @@ public class MainActivity extends Activity {
         upperParams.setMargins(0, 0, 0, dp(6));
         root.addView(upper, upperParams);
 
-        // مساوی در سمت راست
         String[][] keys = {
             {"AC", "±", "%", "÷"},
             {"7", "8", "9", "×"},
@@ -132,7 +131,6 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams p =
                     new LinearLayout.LayoutParams(0, -1, weight);
 
-                // هم‌پوشانی دکمه‌ها برای حذف خط و فاصله
                 p.setMargins(dp(-3), dp(4), dp(-3), dp(4));
 
                 row.addView(key, p);
@@ -145,7 +143,6 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
-    // آیکون تاریخچه و تنظیمات
     class IconView extends View {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         boolean gear;
@@ -207,7 +204,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    // طراحی دکمه‌ها
     class KeyView extends View {
 
         String label;
@@ -236,7 +232,6 @@ public class MainActivity extends Activity {
             boolean equal = label.equals("=");
             boolean pill = equal || label.equals("0");
 
-            // اندازه بزرگ‌تر دکمه‌ها
             float d = Math.min(w, h) - dp(12);
             float radius = d / 2f;
 
@@ -252,13 +247,13 @@ public class MainActivity extends Activity {
                     cx + radius, cy + radius);
             }
 
-            // سایه بیرونی
+            // سایه بیرونی اصلاح‌شده برای جلوگیری از برش لبه‌ها
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(equal ? ORANGE : Color.WHITE);
 
             paint.setShadowLayer(
-                dp(15), dp(4), dp(6),
-                Color.argb(135, 48, 50, 75));
+                dp(4), dp(1), dp(2),
+                Color.argb(155, 48, 50, 75));
 
             if (pill) {
                 canvas.drawRoundRect(r, radius, radius, paint);
@@ -268,9 +263,9 @@ public class MainActivity extends Activity {
 
             paint.clearShadowLayer();
 
-            // سایه روشن بالا
+            // سایه روشن بالا، بدون ایجاد مرز مستطیلی
             paint.setShadowLayer(
-                dp(9), -dp(3), -dp(3),
+                dp(4), -dp(1), -dp(1),
                 Color.argb(210, 255, 255, 255));
 
             if (pill) {
@@ -355,7 +350,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    // نمایش عبارت و جواب
     void updateDisplay() {
         display.setText(input);
 
@@ -366,7 +360,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    // محاسبات
     void press(String k) {
 
         if (k.equals("AC")) {
@@ -437,7 +430,6 @@ public class MainActivity extends Activity {
                 input = format(first);
                 history.add(0, oldExpression + " = " + input);
 
-                // عبارت به بالا منتقل می‌شود
                 expression = oldExpression + " =";
                 op = "";
                 newInput = true;
@@ -454,7 +446,6 @@ public class MainActivity extends Activity {
         updateDisplay();
     }
 
-    // تاریخچه
     void showHistory() {
         if (history.isEmpty()) {
             new AlertDialog.Builder(this)
@@ -486,7 +477,6 @@ public class MainActivity extends Activity {
             .show();
     }
 
-    // تنظیمات
     void showSettings() {
         String[] options = {
             "پاک کردن تاریخچه محاسبات",
