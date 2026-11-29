@@ -24,13 +24,16 @@ public class MainActivity extends Activity {
     TextView display;
     ArrayList<String> history = new ArrayList<>();
 
-    final int BG = Color.rgb(245, 246, 251);
-    final int DARK = Color.rgb(39, 42, 55);
+    // زمینه سردتر
+    final int BG = Color.rgb(238, 243, 251);
+    final int DARK = Color.rgb(39, 47, 64);
     final int ORANGE = Color.rgb(255, 120, 20);
     final int YELLOW = Color.rgb(255, 165, 40);
 
     final int DEEP_ORANGE = Color.rgb(195, 65, 5);
     final int LIGHT_ORANGE = Color.rgb(255, 125, 15);
+
+    final int BUTTON_COLOR = Color.rgb(250, 252, 255);
 
     final String[][] keys = {
         {"AC", "±", "%", "÷"},
@@ -94,15 +97,17 @@ public class MainActivity extends Activity {
         upper.addView(display,
             new LinearLayout.LayoutParams(-1, 0, 1));
 
+        // صفحه‌کلید کمی بالاتر می‌آید
         LinearLayout.LayoutParams upperParams =
-            new LinearLayout.LayoutParams(-1, 0, 4.1f);
+            new LinearLayout.LayoutParams(-1, 0, 3.4f);
         upperParams.setMargins(0, 0, 0, dp(6));
         root.addView(upper, upperParams);
 
         KeypadView keypad = new KeypadView();
 
+        // فضای بیشتر برای صفحه‌کلید و بزرگ‌تر شدن دکمه‌ها
         LinearLayout.LayoutParams keypadParams =
-            new LinearLayout.LayoutParams(-1, 0, 5f);
+            new LinearLayout.LayoutParams(-1, 0, 5.7f);
 
         keypadParams.setMargins(-dp(14), 0, -dp(14), -dp(12));
 
@@ -136,14 +141,11 @@ public class MainActivity extends Activity {
 
             if (gear) {
 
-                // چرخ‌دنده مدرن
                 Path path = new Path();
 
                 for (int i = 0; i < 48; i++) {
                     double a = Math.PI * 2 * i / 48;
-
                     int segment = i % 8;
-
                     float radius;
 
                     if (segment == 0 || segment == 1
@@ -173,7 +175,6 @@ public class MainActivity extends Activity {
                 c.drawPath(path, p);
                 p.setShader(null);
 
-                // حلقه داخلی
                 p.setColor(BG);
                 c.drawCircle(x, y, s * 0.47f, p);
 
@@ -188,7 +189,6 @@ public class MainActivity extends Activity {
 
             } else {
 
-                // آیکون تاریخچه مدرن
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(dp(2.1f));
                 p.setColor(DARK);
@@ -200,20 +200,9 @@ public class MainActivity extends Activity {
 
                 c.drawArc(arc, 42, 290, false, p);
 
-                // عقربه‌ها
-                c.drawLine(
-                    x, y,
-                    x, y - s * 0.48f,
-                    p
-                );
+                c.drawLine(x, y, x, y - s * 0.48f, p);
+                c.drawLine(x, y, x + s * 0.42f, y + s * 0.20f, p);
 
-                c.drawLine(
-                    x, y,
-                    x + s * 0.42f, y + s * 0.20f,
-                    p
-                );
-
-                // نوک فلش
                 p.setStyle(Paint.Style.FILL);
                 Path arrow = new Path();
 
@@ -274,81 +263,43 @@ public class MainActivity extends Activity {
             float cx = x + cellW / 2f;
             float cy = y + cellH / 2f;
 
-            float d = Math.min(cellW + dp(6), cellH) - dp(12);
+            float d = Math.min(cellW + dp(6), cellH) - dp(8);
             float radius = d / 2f;
 
+            RectF r;
+
             if (label.equals("=") || label.equals("0")) {
-                return new RectF(
+                r = new RectF(
                     x, cy - radius,
                     x + cellW, cy + radius
                 );
+            } else {
+                r = new RectF(
+                    cx - radius, cy - radius,
+                    cx + radius, cy + radius
+                );
             }
 
-            return new RectF(
-                cx - radius, cy - radius,
-                cx + radius, cy + radius
-            );
+            // کشیدگی افقی بسیار ظریف، فقط یک درصد
+            float extra = r.width() * 0.005f;
+            r.left -= extra;
+            r.right += extra;
+
+            return r;
         }
 
-        // شش‌ضلعی گوشه‌گرد
+        // دکمه‌های گرد با لبه نرم
         void drawShape(Canvas c, RectF r,
                        float cx, float cy, boolean pill) {
 
-            if (pill) {
-                c.drawRoundRect(
-                    r,
-                    r.height() / 2f,
-                    r.height() / 2f,
-                    paint
-                );
-                return;
-            }
+            float radius = r.height() / 2f;
 
-            float cut = r.width() * 0.27f;
-            float round = dp(5);
-
-            Path path = new Path();
-
-            path.moveTo(r.left + cut + round, r.top);
-
-            path.lineTo(r.right - cut - round, r.top);
-            path.quadTo(
-                r.right - cut, r.top,
-                r.right - cut / 2f, r.top + round
+            c.drawRoundRect(
+                r,
+                radius,
+                radius,
+                paint
             );
-
-            path.lineTo(r.right - round, cy - round);
-            path.quadTo(
-                r.right, cy,
-                r.right - round, cy + round
-            );
-
-            path.lineTo(r.right - cut / 2f, r.bottom - round);
-            path.quadTo(
-                r.right - cut, r.bottom,
-                r.right - cut - round, r.bottom
-            );
-
-            path.lineTo(r.left + cut + round, r.bottom);
-            path.quadTo(
-                r.left + cut, r.bottom,
-                r.left + cut / 2f, r.bottom - round
-            );
-
-            path.lineTo(r.left + round, cy + round);
-            path.quadTo(
-                r.left, cy,
-                r.left + round, cy - round
-            );
-
-            path.lineTo(r.left + cut / 2f, r.top + round);
-            path.quadTo(
-                r.left + cut, r.top,
-                r.left + cut + round, r.top
-            );
-
-            path.close();
-            c.drawPath(path, paint);
         }
 
         void drawOne(Canvas c, String label, float x, float y,
@@ -374,10 +325,10 @@ public class MainActivity extends Activity {
 
             if (pass == 0) {
 
-                paint.setColor(equal ? ORANGE : Color.WHITE);
+                paint.setColor(equal ? ORANGE : BUTTON_COLOR);
                 paint.setShadowLayer(
                     dp(15), dp(4), dp(6),
-                    Color.argb(135, 48, 50, 75)
+                    Color.argb(135, 48, 55, 78)
                 );
 
                 drawShape(c, r, cx, cy, pill);
@@ -385,7 +336,7 @@ public class MainActivity extends Activity {
 
             } else if (pass == 1) {
 
-                paint.setColor(equal ? ORANGE : Color.WHITE);
+                paint.setColor(equal ? ORANGE : BUTTON_COLOR);
                 paint.setShadowLayer(
                     dp(9), -dp(3), -dp(3),
                     Color.argb(210, 255, 255, 255)
@@ -405,7 +356,7 @@ public class MainActivity extends Activity {
                         Shader.TileMode.CLAMP
                     ));
                 } else {
-                    paint.setColor(Color.WHITE);
+                    paint.setColor(BUTTON_COLOR);
                 }
 
                 drawShape(c, r, cx, cy, pill);
@@ -413,14 +364,15 @@ public class MainActivity extends Activity {
 
             } else if (pass == 3) {
 
+                // لبه نرم و ظریف اطراف دکمه
                 paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(dp(2.2f));
+                paint.setStrokeWidth(dp(1.3f));
 
                 paint.setShader(new LinearGradient(
-                    cx, cy + radius * 0.45f,
-                    cx, cy + radius,
-                    Color.argb(0, 80, 80, 100),
-                    Color.argb(55, 65, 65, 85),
+                    r.left, r.top,
+                    r.right, r.bottom,
+                    Color.argb(155, 255, 255, 255),
+                    Color.argb(65, 160, 174, 195),
                     Shader.TileMode.CLAMP
                 ));
 
@@ -484,8 +436,9 @@ public class MainActivity extends Activity {
         protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
 
-            // ۱۰ درصد پایین صفحه خالی
-            float rowH = usableHeight() * 0.90f / 5f;
+            // پنج ردیف در تمام ارتفاع مفید صفحه‌کلید
+            // فضای خالی پایین بیشتر نمی‌شود
+            float rowH = usableHeight() / 5f;
             float availableW = usableWidth();
 
             for (int pass = 0; pass < 5; pass++) {
@@ -527,11 +480,11 @@ public class MainActivity extends Activity {
             x -= sideSpace;
 
             if (x < 0 || x > usableWidth()
-                || y < 0 || y > usableHeight() * 0.90f) {
+                || y < 0 || y > usableHeight()) {
                 return null;
             }
 
-            float rowH = usableHeight() * 0.90f / 5f;
+            float rowH = usableHeight() / 5f;
 
             int row = (int)(y / rowH);
 
@@ -635,7 +588,7 @@ public class MainActivity extends Activity {
             );
 
             text.setSpan(
-                new ForegroundColorSpan(Color.rgb(135, 137, 150)),
+                new ForegroundColorSpan(Color.rgb(135, 142, 158)),
                 0, text.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
             );
