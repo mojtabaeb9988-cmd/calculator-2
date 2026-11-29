@@ -2,7 +2,6 @@
 package com.example.calc;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.*;
 import android.view.*;
@@ -19,8 +18,13 @@ public class MainActivity extends Activity {
     ArrayList<String> history = new ArrayList<>();
 
     final int BG = Color.rgb(245, 246, 251);
-    final int PURPLE = Color.rgb(139, 76, 231);
     final int DARK = Color.rgb(39, 42, 55);
+    final int ORANGE = Color.rgb(255, 139, 35);
+    final int YELLOW = Color.rgb(255, 205, 80);
+
+    int dp(float value) {
+        return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
+    }
 
     @Override
     public void onCreate(Bundle b) {
@@ -28,47 +32,36 @@ public class MainActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(18, 16, 18, 18);
+        root.setPadding(dp(18), dp(12), dp(18), dp(16));
         root.setBackgroundColor(BG);
         root.setClipChildren(false);
         root.setClipToPadding(false);
 
-        // بخش بالایی
         LinearLayout upper = new LinearLayout(this);
         upper.setOrientation(LinearLayout.VERTICAL);
-        upper.setClipChildren(false);
 
+        // نوار بالایی
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setOrientation(LinearLayout.HORIZONTAL);
 
-        TextView historyButton = new TextView(this);
-        historyButton.setText("↶");
-        historyButton.setTextSize(32);
-        historyButton.setTextColor(DARK);
-        historyButton.setGravity(Gravity.CENTER);
+        IconView historyButton = new IconView(false);
         historyButton.setOnClickListener(v -> showHistory());
 
-        TextView settingsButton = new TextView(this);
-        settingsButton.setText("⚙");
-        settingsButton.setTextSize(27);
-        settingsButton.setTextColor(DARK);
-        settingsButton.setGravity(Gravity.CENTER);
+        IconView settingsButton = new IconView(true);
         settingsButton.setOnClickListener(v -> showSettings());
 
         toolbar.addView(historyButton,
-            new LinearLayout.LayoutParams(55, 48));
+            new LinearLayout.LayoutParams(dp(52), dp(48)));
 
-        View space = new View(this);
-        toolbar.addView(space,
+        View spacer = new View(this);
+        toolbar.addView(spacer,
             new LinearLayout.LayoutParams(0, 1, 1));
 
         toolbar.addView(settingsButton,
-            new LinearLayout.LayoutParams(55, 48));
+            new LinearLayout.LayoutParams(dp(52), dp(48)));
 
         upper.addView(toolbar);
 
-        // عبارت محاسبه
         expressionView = new TextView(this);
         expressionView.setText("");
         expressionView.setTextSize(21);
@@ -76,10 +69,10 @@ public class MainActivity extends Activity {
         expressionView.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         expressionView.setSingleLine(true);
         expressionView.setTextDirection(View.TEXT_DIRECTION_LTR);
-        upper.addView(expressionView,
-            new LinearLayout.LayoutParams(-1, 42));
 
-        // عدد اصلی نمایشگر
+        upper.addView(expressionView,
+            new LinearLayout.LayoutParams(-1, dp(42)));
+
         display = new TextView(this);
         display.setText("0");
         display.setTextSize(58);
@@ -94,16 +87,16 @@ public class MainActivity extends Activity {
 
         LinearLayout.LayoutParams upperParams =
             new LinearLayout.LayoutParams(-1, 0, 4.1f);
-        upperParams.setMargins(0, 0, 0, 10);
+        upperParams.setMargins(0, 0, 0, dp(8));
         root.addView(upper, upperParams);
 
-        // دکمه‌ها
+        // چیدمان دکمه‌ها
         String[][] keys = {
             {"AC", "±", "%", "÷"},
             {"7", "8", "9", "×"},
             {"4", "5", "6", "−"},
             {"1", "2", "3", "+"},
-            {"0", ".", "="}
+            {"=", "0", "."}
         };
 
         for (String[] line : keys) {
@@ -114,14 +107,14 @@ public class MainActivity extends Activity {
             row.setClipToPadding(false);
 
             for (String k : line) {
-                boolean special = "+−×÷=".contains(k);
-                KeyView key = new KeyView(k, special);
+                boolean equal = k.equals("=");
+                KeyView key = new KeyView(k);
 
                 key.setOnClickListener(v -> {
                     v.animate()
-                        .scaleX(0.92f)
-                        .scaleY(0.92f)
-                        .setDuration(75)
+                        .scaleX(0.94f)
+                        .scaleY(0.94f)
+                        .setDuration(70)
                         .withEndAction(() ->
                             v.animate()
                                 .scaleX(1f)
@@ -133,11 +126,14 @@ public class MainActivity extends Activity {
                     press(k);
                 });
 
-                LinearLayout.LayoutParams p =
-                    new LinearLayout.LayoutParams(
-                        0, -1, k.equals("0") ? 2 : 1);
+                float weight = 1f;
+                if (k.equals("0")) weight = 1.35f;
+                if (equal) weight = 1.65f;
 
-                p.setMargins(4, 5, 4, 5);
+                LinearLayout.LayoutParams p =
+                    new LinearLayout.LayoutParams(0, -1, weight);
+
+                p.setMargins(dp(3), dp(4), dp(3), dp(4));
                 row.addView(key, p);
             }
 
@@ -148,18 +144,82 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
-    // طراحی دکمه‌ها
+    // آیکون‌های تاریخچه و تنظیمات
+    class IconView extends View {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        boolean gear;
+
+        IconView(boolean isGear) {
+            super(MainActivity.this);
+            gear = isGear;
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            super.onDraw(c);
+
+            float x = getWidth() / 2f;
+            float y = getHeight() / 2f;
+            float s = dp(14);
+
+            p.setColor(DARK);
+            p.setStrokeWidth(dp(2.2f));
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setStyle(Paint.Style.STROKE);
+
+            if (gear) {
+                Path path = new Path();
+
+                for (int i = 0; i < 24; i++) {
+                    double a = Math.PI * 2 * i / 24;
+                    float radius = (i % 3 == 0 || i % 3 == 1)
+                        ? s : s * 0.76f;
+
+                    float px = x + (float)Math.cos(a) * radius;
+                    float py = y + (float)Math.sin(a) * radius;
+
+                    if (i == 0) path.moveTo(px, py);
+                    else path.lineTo(px, py);
+                }
+
+                path.close();
+                c.drawPath(path, p);
+
+                p.setStyle(Paint.Style.FILL);
+                c.drawCircle(x, y, s * 0.32f, p);
+
+            } else {
+                RectF arc = new RectF(
+                    x - s, y - s, x + s, y + s);
+
+                c.drawArc(arc, 35, 285, false, p);
+
+                Path arrow = new Path();
+                arrow.moveTo(x + s * 0.78f, y - s * 0.65f);
+                arrow.lineTo(x + s * 1.05f, y - s * 0.05f);
+                arrow.lineTo(x + s * 0.40f, y - s * 0.12f);
+                c.drawPath(arrow, p);
+            }
+
+            p.setStyle(Paint.Style.FILL);
+        }
+    }
+
     class KeyView extends View {
 
         String label;
-        boolean special;
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        KeyView(String text, boolean colored) {
+        KeyView(String text) {
             super(MainActivity.this);
             label = text;
-            special = colored;
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        }
+
+        boolean isOperator() {
+            return label.equals("+") || label.equals("−")
+                || label.equals("×") || label.equals("÷");
         }
 
         @Override
@@ -168,31 +228,37 @@ public class MainActivity extends Activity {
 
             float w = getWidth();
             float h = getHeight();
-
-            float d = Math.min(w, h) - 58;
             float cx = w / 2f;
             float cy = h / 2f;
+
+            boolean equal = label.equals("=");
+            boolean pill = equal || label.equals("0");
+
+            float d = Math.min(w, h) - dp(38);
             float radius = d / 2f;
 
-            boolean pill = label.equals("0");
-
-            RectF r = new RectF(
-                cx - d / 2f,
-                cy - d / 2f,
-                cx + d / 2f,
-                cy + d / 2f
-            );
+            RectF r;
 
             if (pill) {
-                r = new RectF(5, cy - d / 2f,
-                    w - 5, cy + d / 2f);
+                r = new RectF(
+                    dp(4), cy - radius,
+                    w - dp(4), cy + radius);
+            } else {
+                r = new RectF(
+                    cx - radius, cy - radius,
+                    cx + radius, cy + radius);
             }
 
-            // سایه بیرونی بسیار قوی
+            // رنگ زمینه
+            int base = equal ? ORANGE : Color.WHITE;
+
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(special ? PURPLE : Color.WHITE);
-            paint.setShadowLayer(28, 9, 12,
-                Color.argb(155, 45, 47, 75));
+            paint.setColor(base);
+
+            // سایه بیرونی قوی، بدون بریدگی تیز
+            paint.setShadowLayer(
+                dp(15), dp(4), dp(6),
+                Color.argb(125, 48, 50, 75));
 
             if (pill) {
                 canvas.drawRoundRect(r, radius, radius, paint);
@@ -203,8 +269,9 @@ public class MainActivity extends Activity {
             paint.clearShadowLayer();
 
             // سایه روشن بالای دکمه
-            paint.setShadowLayer(17, -7, -7,
-                Color.argb(245, 255, 255, 255));
+            paint.setShadowLayer(
+                dp(9), -dp(3), -dp(3),
+                Color.argb(210, 255, 255, 255));
 
             if (pill) {
                 canvas.drawRoundRect(r, radius, radius, paint);
@@ -214,24 +281,44 @@ public class MainActivity extends Activity {
 
             paint.clearShadowLayer();
 
-            // سطح گرادیانی
-            LinearGradient gradient;
+            // گرادیان نارنجی با زرد کم
+            LinearGradient surfaceGradient =
+                new LinearGradient(
+                    r.left, r.top, r.right, r.bottom,
+                    Color.rgb(255, 145, 42),
+                    Color.rgb(255, 190, 65),
+                    Shader.TileMode.CLAMP);
 
-            if (special) {
-                gradient = new LinearGradient(
-                    r.left, r.top, r.right, r.bottom,
-                    Color.rgb(170, 119, 250),
-                    Color.rgb(108, 42, 205),
-                    Shader.TileMode.CLAMP);
+            if (equal) {
+                paint.setShader(surfaceGradient);
+                if (pill) {
+                    canvas.drawRoundRect(r, radius, radius, paint);
+                } else {
+                    canvas.drawCircle(cx, cy, radius, paint);
+                }
+                paint.setShader(null);
             } else {
-                gradient = new LinearGradient(
-                    r.left, r.top, r.right, r.bottom,
-                    Color.WHITE,
-                    Color.rgb(237, 240, 249),
-                    Shader.TileMode.CLAMP);
+                paint.setColor(Color.WHITE);
+                if (pill) {
+                    canvas.drawRoundRect(r, radius, radius, paint);
+                } else {
+                    canvas.drawCircle(cx, cy, radius, paint);
+                }
             }
 
-            paint.setShader(gradient);
+            // عمق داخلی ملایم در پایین دکمه
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(2.2f));
+
+            LinearGradient innerGradient =
+                new LinearGradient(
+                    cx, cy + radius * 0.45f,
+                    cx, cy + radius,
+                    Color.argb(0, 80, 80, 100),
+                    Color.argb(55, 65, 65, 85),
+                    Shader.TileMode.CLAMP);
+
+            paint.setShader(innerGradient);
 
             if (pill) {
                 canvas.drawRoundRect(r, radius, radius, paint);
@@ -240,60 +327,40 @@ public class MainActivity extends Activity {
             }
 
             paint.setShader(null);
-
-            // سایه داخلی بسیار ملایم در پایین دکمه
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(3);
-            paint.setColor(special ?
-                Color.argb(45, 40, 15, 90) :
-                Color.argb(65, 100, 105, 130));
-
-            if (pill) {
-                canvas.drawArc(r.left + 4, r.top + 4,
-                    r.right - 4, r.bottom - 4,
-                    10, 160, false, paint);
-            } else {
-                canvas.drawArc(cx - radius + 4,
-                    cy - radius + 4,
-                    cx + radius - 4,
-                    cy + radius - 4,
-                    20, 140, false, paint);
-            }
-
-            // لبه ظریف
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1.5f);
-            paint.setColor(special ?
-                Color.argb(130, 255, 255, 255) :
-                Color.WHITE);
-
-            if (pill) {
-                canvas.drawRoundRect(r, radius, radius, paint);
-            } else {
-                canvas.drawCircle(cx, cy, radius, paint);
-            }
-
             paint.setStyle(Paint.Style.FILL);
 
-            // اندازه نوشته متناسب با قطر دکمه
-            paint.setColor(special ? Color.WHITE : DARK);
+            // نوشته‌ها
             paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(Typeface.create(
+                "sans-serif-medium", Typeface.NORMAL));
 
             if (label.matches("[0-9]") || label.equals(".")) {
                 paint.setTextSize(d * 0.70f);
-            } else if (label.length() > 2) {
-                paint.setTextSize(d * 0.42f);
-            } else {
-                paint.setTextSize(d * 0.58f);
-            }
+                paint.setColor(DARK);
 
-            paint.setTypeface(Typeface.create(
-                "sans-serif-medium", Typeface.NORMAL));
+            } else if (equal) {
+                paint.setTextSize(d * 0.58f);
+                paint.setColor(Color.WHITE);
+
+            } else if (isOperator()) {
+                paint.setTextSize(d * 0.58f);
+
+                paint.setShader(new LinearGradient(
+                    cx - radius, cy - radius,
+                    cx + radius, cy + radius,
+                    ORANGE, YELLOW,
+                    Shader.TileMode.CLAMP));
+
+            } else {
+                paint.setTextSize(d * 0.40f);
+                paint.setColor(DARK);
+            }
 
             Paint.FontMetrics fm = paint.getFontMetrics();
             float ty = cy - (fm.ascent + fm.descent) / 2f;
 
             canvas.drawText(label, cx, ty, paint);
+            paint.setShader(null);
         }
     }
 
@@ -331,7 +398,7 @@ public class MainActivity extends Activity {
         } else if (k.equals("=")) {
             if (!op.isEmpty()) {
                 double n = Double.parseDouble(input);
-                String oldExpression = expression + " " + input + " =";
+                String oldExpression = expression + " " + input;
 
                 if (op.equals("+")) first += n;
                 else if (op.equals("−")) first -= n;
@@ -350,7 +417,7 @@ public class MainActivity extends Activity {
                 }
 
                 input = format(first);
-                history.add(0, oldExpression + " " + input);
+                history.add(0, oldExpression + " = " + input);
                 op = "";
                 expression = "";
                 newInput = true;
@@ -384,6 +451,7 @@ public class MainActivity extends Activity {
             .setItems(items, (dialog, which) -> {
                 String item = history.get(which);
                 String[] parts = item.split(" = ");
+
                 if (parts.length > 1) {
                     input = parts[parts.length - 1];
                     display.setText(input);
@@ -429,7 +497,6 @@ public class MainActivity extends Activity {
     String format(double n) {
         if (n == (long)n)
             return String.valueOf((long)n);
-
         return String.valueOf(n);
     }
 }
