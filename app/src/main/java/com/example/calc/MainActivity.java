@@ -8,6 +8,12 @@ import android.graphics.*;
 import android.view.*;
 import android.widget.*;
 import android.animation.ValueAnimator;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.AbsoluteSizeSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
+import android.graphics.Typeface;
 import java.util.ArrayList;
 
 public class MainActivity extends Activity {
@@ -16,7 +22,7 @@ public class MainActivity extends Activity {
     double first = 0;
     boolean newInput = false;
 
-    TextView display, expressionView;
+    TextView display;
     ArrayList<String> history = new ArrayList<>();
 
     final int BG = Color.rgb(245, 246, 251);
@@ -49,6 +55,8 @@ public class MainActivity extends Activity {
 
         LinearLayout upper = new LinearLayout(this);
         upper.setOrientation(LinearLayout.VERTICAL);
+        upper.setClipChildren(false);
+        upper.setClipToPadding(false);
 
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
@@ -71,25 +79,15 @@ public class MainActivity extends Activity {
 
         upper.addView(toolbar);
 
-        expressionView = new TextView(this);
-        expressionView.setText("");
-        expressionView.setTextSize(21);
-        expressionView.setTextColor(Color.rgb(135, 137, 150));
-        expressionView.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        expressionView.setSingleLine(true);
-        expressionView.setTextDirection(View.TEXT_DIRECTION_LTR);
-
-        upper.addView(expressionView,
-            new LinearLayout.LayoutParams(-1, dp(42)));
-
         display = new TextView(this);
         display.setText("0");
         display.setTextSize(58);
         display.setTextColor(DARK);
         display.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        display.setTypeface(Typeface.create("sans-serif-light", 0));
-        display.setSingleLine(true);
+        display.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        display.setMaxLines(2);
         display.setTextDirection(View.TEXT_DIRECTION_LTR);
+        display.setIncludeFontPadding(true);
 
         upper.addView(display,
             new LinearLayout.LayoutParams(-1, 0, 1));
@@ -101,8 +99,13 @@ public class MainActivity extends Activity {
 
         KeypadView keypad = new KeypadView();
 
-        root.addView(keypad,
-            new LinearLayout.LayoutParams(-1, 0, 5f));
+        LinearLayout.LayoutParams keypadParams =
+            new LinearLayout.LayoutParams(-1, 0, 5f);
+
+        // فضای اضافه برای بیرون‌زدگی سایه‌ها
+        keypadParams.setMargins(-dp(14), 0, -dp(14), -dp(12));
+
+        root.addView(keypad, keypadParams);
 
         setContentView(root);
     }
@@ -169,12 +172,15 @@ public class MainActivity extends Activity {
         }
     }
 
-    // کل صفحه‌کلید روی یک بوم مشترک
+    // صفحه‌کلید یکپارچه با فضای اضافه برای سایه‌ها
     class KeypadView extends View {
 
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         String pressedKey = null;
         float pressScale = 1f;
+
+        final float sideSpace = dp(14);
+        final float bottomSpace = dp(12);
 
         KeypadView() {
             super(MainActivity.this);
@@ -191,6 +197,14 @@ public class MainActivity extends Activity {
             if (k.equals("0")) return 1.35f;
             if (k.equals("=")) return 1.65f;
             return 1f;
+        }
+
+        float usableWidth() {
+            return getWidth() - sideSpace * 2;
+        }
+
+        float usableHeight() {
+            return getHeight() - bottomSpace;
         }
 
         RectF getShape(String label, float x, float y,
@@ -215,7 +229,7 @@ public class MainActivity extends Activity {
             );
         }
 
-        void drawShape(Canvas c, String label, RectF r,
+        void drawShape(Canvas c, RectF r,
                        float cx, float cy, boolean circle) {
 
             if (circle) {
@@ -238,11 +252,9 @@ public class MainActivity extends Activity {
             RectF r = getShape(label, x, y, cellW, cellH);
             float radius = r.height() / 2f;
 
-            boolean selected = label.equals(pressedKey);
-
             int save = c.save();
 
-            if (selected) {
+            if (label.equals(pressedKey)) {
                 c.scale(pressScale, pressScale, cx, cy);
             }
 
@@ -254,7 +266,8 @@ public class MainActivity extends Activity {
                 paint.setShadowLayer(
                     dp(15), dp(4), dp(6),
                     Color.argb(135, 48, 50, 75));
-                drawShape(c, label, r, cx, cy, !pill);
+
+                drawShape(c, r, cx, cy, !pill);
                 paint.clearShadowLayer();
 
             } else if (pass == 1) {
@@ -262,7 +275,8 @@ public class MainActivity extends Activity {
                 paint.setShadowLayer(
                     dp(9), -dp(3), -dp(3),
                     Color.argb(210, 255, 255, 255));
-                drawShape(c, label, r, cx, cy, !pill);
+
+                drawShape(c, r, cx, cy, !pill);
                 paint.clearShadowLayer();
 
             } else if (pass == 2) {
@@ -277,7 +291,7 @@ public class MainActivity extends Activity {
                     paint.setColor(Color.WHITE);
                 }
 
-                drawShape(c, label, r, cx, cy, !pill);
+                drawShape(c, r, cx, cy, !pill);
                 paint.setShader(null);
 
             } else if (pass == 3) {
@@ -292,7 +306,7 @@ public class MainActivity extends Activity {
                     Color.argb(55, 65, 65, 85),
                     Shader.TileMode.CLAMP));
 
-                drawShape(c, label, r, cx, cy, !pill);
+                drawShape(c, r, cx, cy, !pill);
 
                 paint.setShader(null);
                 paint.setStyle(Paint.Style.FILL);
@@ -338,9 +352,9 @@ public class MainActivity extends Activity {
         protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
 
-            float rowH = getHeight() / 5f;
+            float rowH = usableHeight() / 5f;
+            float availableW = usableWidth();
 
-            // ابتدا تمام سایه‌ها رسم می‌شوند
             for (int pass = 0; pass < 5; pass++) {
 
                 for (int row = 0; row < keys.length; row++) {
@@ -352,11 +366,11 @@ public class MainActivity extends Activity {
                         totalWeight += weight(k);
                     }
 
-                    float x = 0;
+                    float x = sideSpace;
 
                     for (String k : line) {
                         float cellW =
-                            getWidth() * weight(k) / totalWeight;
+                            availableW * weight(k) / totalWeight;
 
                         drawOne(canvas, k, x - dp(3),
                             row * rowH, cellW + dp(6),
@@ -369,7 +383,15 @@ public class MainActivity extends Activity {
         }
 
         String findKey(float x, float y) {
-            int row = (int)(y / (getHeight() / 5f));
+
+            x -= sideSpace;
+
+            if (x < 0 || x > usableWidth()
+                || y < 0 || y > usableHeight()) {
+                return null;
+            }
+
+            int row = (int)(y / (usableHeight() / 5f));
 
             if (row < 0 || row >= keys.length) return null;
 
@@ -381,7 +403,7 @@ public class MainActivity extends Activity {
             float current = 0;
 
             for (String k : line) {
-                float cellW = getWidth() * weight(k) / totalWeight;
+                float cellW = usableWidth() * weight(k) / totalWeight;
 
                 if (x >= current && x < current + cellW) {
                     return k;
@@ -394,7 +416,7 @@ public class MainActivity extends Activity {
         }
 
         @Override
-        public boolean onTouchEvent(android.view.MotionEvent event) {
+        public boolean onTouchEvent(MotionEvent event) {
 
             float x = event.getX();
             float y = event.getY();
@@ -413,8 +435,6 @@ public class MainActivity extends Activity {
                 if (pressedKey != null && pressedKey.equals(released)) {
                     press(released);
                 }
-
-                final String oldKey = pressedKey;
 
                 ValueAnimator animator =
                     ValueAnimator.ofFloat(pressScale, 1f);
@@ -452,21 +472,84 @@ public class MainActivity extends Activity {
         }
     }
 
-    // نمایش عبارت و جواب
+    // نمایش عبارت و عدد در یک محل
     void updateDisplay() {
-        display.setText(input);
 
-        if (!op.isEmpty()) {
-            expressionView.setText(expression + " " + input);
-        } else {
-            expressionView.setText(expression);
+        SpannableStringBuilder text = new SpannableStringBuilder();
+
+        if (!expression.isEmpty()) {
+            String exp = expression + (op.isEmpty() ? "" : " ");
+
+            text.append(exp);
+
+            text.setSpan(
+                new AbsoluteSizeSpan(dp(20)),
+                0, text.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            );
+
+            text.setSpan(
+                new ForegroundColorSpan(Color.rgb(135, 137, 150)),
+                0, text.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            );
+
+            text.append("\n");
         }
+
+        int start = text.length();
+        text.append(input);
+
+        text.setSpan(
+            new AbsoluteSizeSpan(dp(58)),
+            start, text.length(),
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        );
+
+        text.setSpan(
+            new StyleSpan(Typeface.BOLD),
+            start, text.length(),
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        );
+
+        text.setSpan(
+            new ForegroundColorSpan(DARK),
+            start, text.length(),
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        );
+
+        display.setText(text);
     }
 
-    // محاسبات
+    // انجام عملیات ریاضی
+    double calculate(double a, double b, String operation) {
+
+        if (operation.equals("+")) return a + b;
+        if (operation.equals("−")) return a - b;
+        if (operation.equals("×")) return a * b;
+
+        if (operation.equals("÷")) {
+            if (b == 0) return Double.NaN;
+            return a / b;
+        }
+
+        return b;
+    }
+
+    void showError() {
+        input = "0";
+        first = 0;
+        op = "";
+        expression = "";
+        newInput = true;
+        updateDisplay();
+    }
+
+    // ورود اعداد و عملیات
     void press(String k) {
 
         if (k.equals("AC")) {
+
             input = "0";
             op = "";
             first = 0;
@@ -511,40 +594,76 @@ public class MainActivity extends Activity {
 
         } else if (k.equals("=")) {
 
-            if (!op.isEmpty()) {
+            if (!op.isEmpty() && !newInput) {
+
                 double n = Double.parseDouble(input);
                 String oldExpression = expression + " " + input;
 
-                if (op.equals("+")) first += n;
-                else if (op.equals("−")) first -= n;
-                else if (op.equals("×")) first *= n;
-                else if (op.equals("÷")) {
-                    if (n == 0) {
-                        display.setText("Error");
-                        input = "0";
-                        op = "";
-                        expression = "";
-                        expressionView.setText("");
-                        newInput = true;
-                        return;
-                    }
-                    first /= n;
+                double result = calculate(first, n, op);
+
+                if (Double.isNaN(result)
+                    || Double.isInfinite(result)) {
+                    input = "Error";
+                    first = 0;
+                    op = "";
+                    expression = "";
+                    newInput = true;
+                    updateDisplay();
+                    return;
                 }
 
-                input = format(first);
+                input = format(result);
+
                 history.add(0, oldExpression + " = " + input);
 
                 expression = oldExpression + " =";
+                first = result;
                 op = "";
                 newInput = true;
             }
 
         } else {
 
-            first = Double.parseDouble(input);
-            op = k;
-            expression = format(first) + " " + k;
-            newInput = true;
+            if (op.isEmpty()) {
+
+                first = Double.parseDouble(input);
+                expression = format(first) + " " + k;
+                op = k;
+                newInput = true;
+
+            } else if (newInput) {
+
+                // تغییر عملگر قبل از وارد کردن عدد بعدی
+                op = k;
+
+                if (expression.length() > 0) {
+                    expression =
+                        expression.substring(0, expression.length() - 1) + k;
+                }
+
+            } else {
+
+                double n = Double.parseDouble(input);
+
+                double result = calculate(first, n, op);
+
+                if (Double.isNaN(result)
+                    || Double.isInfinite(result)) {
+                    input = "Error";
+                    first = 0;
+                    op = "";
+                    expression = "";
+                    newInput = true;
+                    updateDisplay();
+                    return;
+                }
+
+                first = result;
+                expression += " " + input + " " + k;
+                input = format(first);
+                op = k;
+                newInput = true;
+            }
         }
 
         updateDisplay();
@@ -552,6 +671,7 @@ public class MainActivity extends Activity {
 
     // تاریخچه
     void showHistory() {
+
         if (history.isEmpty()) {
             new AlertDialog.Builder(this)
                 .setTitle("تاریخچه")
@@ -566,16 +686,16 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
             .setTitle("تاریخچه محاسبات")
             .setItems(items, (dialog, which) -> {
+
                 String item = history.get(which);
                 String[] parts = item.split(" = ");
 
                 if (parts.length > 1) {
                     input = parts[parts.length - 1];
-                    display.setText(input);
                     expression = parts[0] + " =";
-                    expressionView.setText(expression);
                     op = "";
                     newInput = true;
+                    updateDisplay();
                 }
             })
             .setNegativeButton("بستن", null)
@@ -584,6 +704,7 @@ public class MainActivity extends Activity {
 
     // تنظیمات
     void showSettings() {
+
         String[] options = {
             "پاک کردن تاریخچه محاسبات",
             "درباره ماشین حساب"
@@ -592,6 +713,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
             .setTitle("تنظیمات")
             .setItems(options, (dialog, which) -> {
+
                 if (which == 0) {
                     new AlertDialog.Builder(this)
                         .setMessage("تاریخچه پاک شود؟")
@@ -600,6 +722,7 @@ public class MainActivity extends Activity {
                         })
                         .setNegativeButton("انصراف", null)
                         .show();
+
                 } else {
                     new AlertDialog.Builder(this)
                         .setTitle("ماشین حساب")
@@ -613,6 +736,7 @@ public class MainActivity extends Activity {
     }
 
     String format(double n) {
+
         if (n == (long)n)
             return String.valueOf((long)n);
 
