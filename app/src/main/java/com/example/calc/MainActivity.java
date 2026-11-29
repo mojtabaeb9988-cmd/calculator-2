@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.graphics.*;
 import android.view.*;
 import android.widget.*;
+import android.animation.ValueAnimator;
 import java.util.ArrayList;
 
 public class MainActivity extends Activity {
@@ -22,6 +23,14 @@ public class MainActivity extends Activity {
     final int DARK = Color.rgb(39, 42, 55);
     final int ORANGE = Color.rgb(255, 120, 20);
     final int YELLOW = Color.rgb(255, 165, 40);
+
+    final String[][] keys = {
+        {"AC", "±", "%", "÷"},
+        {"7", "8", "9", "×"},
+        {"4", "5", "6", "−"},
+        {"1", "2", "3", "+"},
+        {"0", ".", "="}
+    };
 
     int dp(float value) {
         return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
@@ -90,59 +99,15 @@ public class MainActivity extends Activity {
         upperParams.setMargins(0, 0, 0, dp(6));
         root.addView(upper, upperParams);
 
-        String[][] keys = {
-            {"AC", "±", "%", "÷"},
-            {"7", "8", "9", "×"},
-            {"4", "5", "6", "−"},
-            {"1", "2", "3", "+"},
-            {"0", ".", "="}
-        };
+        KeypadView keypad = new KeypadView();
 
-        for (String[] line : keys) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER);
-            row.setClipChildren(false);
-            row.setClipToPadding(false);
-
-            for (String k : line) {
-                KeyView key = new KeyView(k);
-
-                key.setOnClickListener(v -> {
-                    v.animate()
-                        .scaleX(0.94f)
-                        .scaleY(0.94f)
-                        .setDuration(70)
-                        .withEndAction(() ->
-                            v.animate()
-                                .scaleX(1f)
-                                .scaleY(1f)
-                                .setDuration(130)
-                                .start())
-                        .start();
-
-                    press(k);
-                });
-
-                float weight = 1f;
-                if (k.equals("0")) weight = 1.35f;
-                if (k.equals("=")) weight = 1.65f;
-
-                LinearLayout.LayoutParams p =
-                    new LinearLayout.LayoutParams(0, -1, weight);
-
-                p.setMargins(dp(-3), dp(4), dp(-3), dp(4));
-
-                row.addView(key, p);
-            }
-
-            root.addView(row,
-                new LinearLayout.LayoutParams(-1, 0, 1));
-        }
+        root.addView(keypad,
+            new LinearLayout.LayoutParams(-1, 0, 5f));
 
         setContentView(root);
     }
 
+    // آیکون تاریخچه و تنظیمات
     class IconView extends View {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         boolean gear;
@@ -204,152 +169,290 @@ public class MainActivity extends Activity {
         }
     }
 
-    class KeyView extends View {
+    // کل صفحه‌کلید روی یک بوم مشترک
+    class KeypadView extends View {
 
-        String label;
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        String pressedKey = null;
+        float pressScale = 1f;
 
-        KeyView(String text) {
+        KeypadView() {
             super(MainActivity.this);
-            label = text;
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            setClickable(true);
         }
 
-        boolean isOperator() {
+        boolean isOperator(String label) {
             return label.equals("+") || label.equals("−")
                 || label.equals("×") || label.equals("÷");
+        }
+
+        float weight(String k) {
+            if (k.equals("0")) return 1.35f;
+            if (k.equals("=")) return 1.65f;
+            return 1f;
+        }
+
+        RectF getShape(String label, float x, float y,
+                       float cellW, float cellH) {
+
+            float cx = x + cellW / 2f;
+            float cy = y + cellH / 2f;
+
+            float d = Math.min(cellW + dp(6), cellH) - dp(12);
+            float radius = d / 2f;
+
+            if (label.equals("=") || label.equals("0")) {
+                return new RectF(
+                    x, cy - radius,
+                    x + cellW, cy + radius
+                );
+            }
+
+            return new RectF(
+                cx - radius, cy - radius,
+                cx + radius, cy + radius
+            );
+        }
+
+        void drawShape(Canvas c, String label, RectF r,
+                       float cx, float cy, boolean circle) {
+
+            if (circle) {
+                c.drawCircle(cx, cy, r.width() / 2f, paint);
+            } else {
+                c.drawRoundRect(r, r.height() / 2f,
+                    r.height() / 2f, paint);
+            }
+        }
+
+        void drawOne(Canvas c, String label, float x, float y,
+                     float cellW, float cellH, int pass) {
+
+            float cx = x + cellW / 2f;
+            float cy = y + cellH / 2f;
+
+            boolean equal = label.equals("=");
+            boolean pill = equal || label.equals("0");
+
+            RectF r = getShape(label, x, y, cellW, cellH);
+            float radius = r.height() / 2f;
+
+            boolean selected = label.equals(pressedKey);
+
+            int save = c.save();
+
+            if (selected) {
+                c.scale(pressScale, pressScale, cx, cy);
+            }
+
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(null);
+
+            if (pass == 0) {
+                paint.setColor(equal ? ORANGE : Color.WHITE);
+                paint.setShadowLayer(
+                    dp(15), dp(4), dp(6),
+                    Color.argb(135, 48, 50, 75));
+                drawShape(c, label, r, cx, cy, !pill);
+                paint.clearShadowLayer();
+
+            } else if (pass == 1) {
+                paint.setColor(equal ? ORANGE : Color.WHITE);
+                paint.setShadowLayer(
+                    dp(9), -dp(3), -dp(3),
+                    Color.argb(210, 255, 255, 255));
+                drawShape(c, label, r, cx, cy, !pill);
+                paint.clearShadowLayer();
+
+            } else if (pass == 2) {
+
+                if (equal) {
+                    paint.setShader(new LinearGradient(
+                        r.left, r.top, r.right, r.bottom,
+                        Color.rgb(255, 115, 15),
+                        Color.rgb(255, 150, 30),
+                        Shader.TileMode.CLAMP));
+                } else {
+                    paint.setColor(Color.WHITE);
+                }
+
+                drawShape(c, label, r, cx, cy, !pill);
+                paint.setShader(null);
+
+            } else if (pass == 3) {
+
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(2.2f));
+
+                paint.setShader(new LinearGradient(
+                    cx, cy + radius * 0.45f,
+                    cx, cy + radius,
+                    Color.argb(0, 80, 80, 100),
+                    Color.argb(55, 65, 65, 85),
+                    Shader.TileMode.CLAMP));
+
+                drawShape(c, label, r, cx, cy, !pill);
+
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.FILL);
+
+            } else {
+
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setTypeface(Typeface.create(
+                    "sans-serif-medium", Typeface.NORMAL));
+
+                if (label.matches("[0-9]") || label.equals(".")) {
+                    paint.setTextSize(r.height() * 0.70f);
+                    paint.setColor(DARK);
+
+                } else if (equal) {
+                    paint.setTextSize(r.height() * 0.58f);
+                    paint.setColor(Color.WHITE);
+
+                } else if (isOperator(label)) {
+                    paint.setTextSize(r.height() * 0.58f);
+                    paint.setShader(new LinearGradient(
+                        cx - radius, cy - radius,
+                        cx + radius, cy + radius,
+                        ORANGE, YELLOW,
+                        Shader.TileMode.CLAMP));
+
+                } else {
+                    paint.setTextSize(r.height() * 0.40f);
+                    paint.setColor(DARK);
+                }
+
+                Paint.FontMetrics fm = paint.getFontMetrics();
+                float ty = cy - (fm.ascent + fm.descent) / 2f;
+
+                c.drawText(label, cx, ty, paint);
+                paint.setShader(null);
+            }
+
+            c.restoreToCount(save);
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
 
-            float w = getWidth();
-            float h = getHeight();
-            float cx = w / 2f;
-            float cy = h / 2f;
+            float rowH = getHeight() / 5f;
 
-            boolean equal = label.equals("=");
-            boolean pill = equal || label.equals("0");
+            // ابتدا تمام سایه‌ها رسم می‌شوند
+            for (int pass = 0; pass < 5; pass++) {
 
-            float d = Math.min(w, h) - dp(12);
-            float radius = d / 2f;
+                for (int row = 0; row < keys.length; row++) {
 
-            RectF r;
+                    String[] line = keys[row];
+                    float totalWeight = 0;
 
-            if (pill) {
-                r = new RectF(
-                    dp(3), cy - radius,
-                    w - dp(3), cy + radius);
-            } else {
-                r = new RectF(
-                    cx - radius, cy - radius,
-                    cx + radius, cy + radius);
+                    for (String k : line) {
+                        totalWeight += weight(k);
+                    }
+
+                    float x = 0;
+
+                    for (String k : line) {
+                        float cellW =
+                            getWidth() * weight(k) / totalWeight;
+
+                        drawOne(canvas, k, x - dp(3),
+                            row * rowH, cellW + dp(6),
+                            rowH, pass);
+
+                        x += cellW;
+                    }
+                }
+            }
+        }
+
+        String findKey(float x, float y) {
+            int row = (int)(y / (getHeight() / 5f));
+
+            if (row < 0 || row >= keys.length) return null;
+
+            String[] line = keys[row];
+            float totalWeight = 0;
+
+            for (String k : line) totalWeight += weight(k);
+
+            float current = 0;
+
+            for (String k : line) {
+                float cellW = getWidth() * weight(k) / totalWeight;
+
+                if (x >= current && x < current + cellW) {
+                    return k;
+                }
+
+                current += cellW;
             }
 
-            // سایه بیرونی اصلاح‌شده برای جلوگیری از برش لبه‌ها
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(equal ? ORANGE : Color.WHITE);
+            return null;
+        }
 
-            paint.setShadowLayer(
-                dp(4), dp(1), dp(2),
-                Color.argb(155, 48, 50, 75));
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent event) {
 
-            if (pill) {
-                canvas.drawRoundRect(r, radius, radius, paint);
-            } else {
-                canvas.drawCircle(cx, cy, radius, paint);
+            float x = event.getX();
+            float y = event.getY();
+
+            if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                pressedKey = findKey(x, y);
+                pressScale = 0.94f;
+                invalidate();
+                return true;
             }
 
-            paint.clearShadowLayer();
+            if (event.getAction() == MotionEvent.ACTION_UP) {
 
-            // سایه روشن بالا، بدون ایجاد مرز مستطیلی
-            paint.setShadowLayer(
-                dp(4), -dp(1), -dp(1),
-                Color.argb(210, 255, 255, 255));
+                String released = findKey(x, y);
 
-            if (pill) {
-                canvas.drawRoundRect(r, radius, radius, paint);
-            } else {
-                canvas.drawCircle(cx, cy, radius, paint);
+                if (pressedKey != null && pressedKey.equals(released)) {
+                    press(released);
+                }
+
+                final String oldKey = pressedKey;
+
+                ValueAnimator animator =
+                    ValueAnimator.ofFloat(pressScale, 1f);
+
+                animator.setDuration(130);
+
+                animator.addUpdateListener(a -> {
+                    pressScale = (float)a.getAnimatedValue();
+                    invalidate();
+                });
+
+                animator.addListener(
+                    new android.animation.AnimatorListenerAdapter() {
+                        @Override
+                        public void onAnimationEnd(
+                            android.animation.Animator animation) {
+                            pressedKey = null;
+                            pressScale = 1f;
+                            invalidate();
+                        }
+                    });
+
+                animator.start();
+                return true;
             }
 
-            paint.clearShadowLayer();
-
-            // گرادیانت نارنجی غالب
-            if (equal) {
-                paint.setShader(new LinearGradient(
-                    r.left, r.top, r.right, r.bottom,
-                    Color.rgb(255, 115, 15),
-                    Color.rgb(255, 150, 30),
-                    Shader.TileMode.CLAMP));
-            } else {
-                paint.setShader(null);
-                paint.setColor(Color.WHITE);
+            if (event.getAction() == MotionEvent.ACTION_CANCEL) {
+                pressedKey = null;
+                pressScale = 1f;
+                invalidate();
+                return true;
             }
 
-            if (pill) {
-                canvas.drawRoundRect(r, radius, radius, paint);
-            } else {
-                canvas.drawCircle(cx, cy, radius, paint);
-            }
-
-            paint.setShader(null);
-
-            // عمق داخلی
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(2.2f));
-
-            paint.setShader(new LinearGradient(
-                cx, cy + radius * 0.45f,
-                cx, cy + radius,
-                Color.argb(0, 80, 80, 100),
-                Color.argb(55, 65, 65, 85),
-                Shader.TileMode.CLAMP));
-
-            if (pill) {
-                canvas.drawRoundRect(r, radius, radius, paint);
-            } else {
-                canvas.drawCircle(cx, cy, radius, paint);
-            }
-
-            paint.setShader(null);
-            paint.setStyle(Paint.Style.FILL);
-
-            // نوشته‌ها
-            paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTypeface(Typeface.create(
-                "sans-serif-medium", Typeface.NORMAL));
-
-            if (label.matches("[0-9]") || label.equals(".")) {
-                paint.setTextSize(d * 0.70f);
-                paint.setColor(DARK);
-
-            } else if (equal) {
-                paint.setTextSize(d * 0.58f);
-                paint.setColor(Color.WHITE);
-
-            } else if (isOperator()) {
-                paint.setTextSize(d * 0.58f);
-                paint.setShader(new LinearGradient(
-                    cx - radius, cy - radius,
-                    cx + radius, cy + radius,
-                    ORANGE, YELLOW,
-                    Shader.TileMode.CLAMP));
-
-            } else {
-                paint.setTextSize(d * 0.40f);
-                paint.setColor(DARK);
-            }
-
-            Paint.FontMetrics fm = paint.getFontMetrics();
-            float ty = cy - (fm.ascent + fm.descent) / 2f;
-
-            canvas.drawText(label, cx, ty, paint);
-            paint.setShader(null);
+            return true;
         }
     }
 
+    // نمایش عبارت و جواب
     void updateDisplay() {
         display.setText(input);
 
@@ -360,6 +463,7 @@ public class MainActivity extends Activity {
         }
     }
 
+    // محاسبات
     void press(String k) {
 
         if (k.equals("AC")) {
@@ -446,6 +550,7 @@ public class MainActivity extends Activity {
         updateDisplay();
     }
 
+    // تاریخچه
     void showHistory() {
         if (history.isEmpty()) {
             new AlertDialog.Builder(this)
@@ -477,6 +582,7 @@ public class MainActivity extends Activity {
             .show();
     }
 
+    // تنظیمات
     void showSettings() {
         String[] options = {
             "پاک کردن تاریخچه محاسبات",
