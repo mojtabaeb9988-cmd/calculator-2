@@ -80,15 +80,14 @@ public class MainActivity extends Activity {
         display.setTextSize(58);
         display.setTextColor(DARK);
         display.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        display.setTypeface(
-                Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        display.setTypeface(Typeface.create(
+                "sans-serif-medium", Typeface.NORMAL));
         display.setMaxLines(2);
         display.setTextDirection(View.TEXT_DIRECTION_LTR);
         display.setIncludeFontPadding(true);
 
         upper.addView(display,
-                new LinearLayout.LayoutParams(
-                        -1, 0, 1));
+                new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout.LayoutParams upperParams =
                 new LinearLayout.LayoutParams(-1, 0, 3.4f);
@@ -96,16 +95,16 @@ public class MainActivity extends Activity {
         root.addView(upper, upperParams);
 
         KeypadView keypad = new KeypadView();
+
         LinearLayout.LayoutParams keypadParams =
                 new LinearLayout.LayoutParams(-1, 0, 5.7f);
         keypadParams.setMargins(
                 -dp(14), 0, -dp(14), -dp(12));
         root.addView(keypad, keypadParams);
 
-        // فضای خالی پایین صفحه، بدون تغییر شکل صفحه‌کلید
-        Space bottom = new Space(this);
-        root.addView(bottom,
-                new LinearLayout.LayoutParams(-1, 0, 1.0111f));
+        // فضای خالی پایین صفحه حدود ۵ درصد
+        root.addView(new Space(this),
+                new LinearLayout.LayoutParams(-1, 0, 0.48f));
 
         setContentView(root);
     }
@@ -170,8 +169,8 @@ public class MainActivity extends Activity {
         String pressedKey = null;
         float pressScale = 1f;
 
-        int sideSpace = dp(14);
-        int bottomSpace = dp(12);
+        int sideSpace = dp(26);
+        int bottomSpace = dp(18);
 
         KeypadView() {
             super(MainActivity.this);
@@ -203,13 +202,13 @@ public class MainActivity extends Activity {
             float cx = x + w / 2f;
             float cy = y + h / 2f;
 
-            // فقط کمی کوچک‌تر شدن دکمه‌ها
-            float d = Math.min(w + dp(6), h) - dp(16);
+            // اندازه بزرگ‌تر با فاصله مشخص بین دکمه‌ها
+            float d = Math.max(1f, Math.min(w, h) - dp(14));
 
             if (s.equals("0") || s.equals("=")) {
                 return new RectF(
-                        x + dp(4), cy - d/2,
-                        x + w - dp(4), cy + d/2);
+                        x + dp(7), cy - d/2,
+                        x + w - dp(7), cy + d/2);
             }
 
             return new RectF(
@@ -298,8 +297,7 @@ public class MainActivity extends Activity {
                 } else if (isOperator(s)) {
                     p.setShader(new LinearGradient(
                             r.left, r.top, r.right, r.bottom,
-                            DEEP_ORANGE,
-                            LIGHT_ORANGE,
+                            DEEP_ORANGE, LIGHT_ORANGE,
                             Shader.TileMode.CLAMP));
                 } else {
                     p.setColor(DARK);
@@ -333,10 +331,8 @@ public class MainActivity extends Activity {
                     for (String s : keys[row]) {
                         float w = width * weight(s) / total;
 
-                        drawOne(c, s, x - dp(3),
-                                row * rowH,
-                                w + dp(6), rowH, pass);
-
+                        drawOne(c, s, x, row * rowH,
+                                w, rowH, pass);
                         x += w;
                     }
                 }
@@ -346,7 +342,7 @@ public class MainActivity extends Activity {
         String findKey(float x, float y) {
             x -= sideSpace;
 
-            if (x < 0 || x > usableWidth()
+            if (x < 0 || x >= usableWidth()
                     || y < 0 || y >= usableHeight()) {
                 return null;
             }
@@ -386,14 +382,13 @@ public class MainActivity extends Activity {
 
                     ValueAnimator a =
                             ValueAnimator.ofFloat(pressScale, 1f);
-
                     a.setDuration(130);
                     a.addUpdateListener(v -> {
                         pressScale = (float)v.getAnimatedValue();
                         invalidate();
                     });
-
                     a.start();
+
                     pressedKey = null;
                     invalidate();
                     return true;
@@ -432,14 +427,15 @@ public class MainActivity extends Activity {
         b.append(input);
         display.setText(b);
 
+        // ظاهر شدن نرم و محو عددها
         display.animate().cancel();
-        display.setAlpha(0.75f);
-        display.setTranslationY(dp(4));
+        display.setAlpha(0f);
+        display.setTranslationY(dp(10));
 
         display.animate()
                 .alpha(1f)
                 .translationY(0f)
-                .setDuration(150)
+                .setDuration(220)
                 .setInterpolator(new DecelerateInterpolator())
                 .start();
     }
@@ -507,8 +503,10 @@ public class MainActivity extends Activity {
                 try {
                     double second = Double.parseDouble(input);
                     String full = expression + input;
+
                     input = format(calculate(first, second, op));
                     history.add(full + " = " + input);
+
                     expression = "";
                     op = "";
                     newInput = true;
@@ -543,12 +541,32 @@ public class MainActivity extends Activity {
         updateDisplay();
     }
 
+    void animateDialog(AlertDialog dialog) {
+        dialog.show();
+
+        Window window = dialog.getWindow();
+        if (window == null) return;
+
+        View decor = window.getDecorView();
+        decor.setAlpha(0f);
+        decor.setScaleX(0.94f);
+        decor.setScaleY(0.94f);
+
+        decor.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(220)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+    }
+
     void showHistory() {
         String[] items = history.toArray(new String[0]);
 
-        new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("تاریخچه")
-                .setItems(items, (dialog, which) -> {
+                .setItems(items, (d, which) -> {
                     String item = items[which];
                     int index = item.lastIndexOf(" = ");
 
@@ -561,31 +579,41 @@ public class MainActivity extends Activity {
                     }
                 })
                 .setNegativeButton("بستن", null)
-                .show();
+                .create();
+
+        animateDialog(dialog);
     }
 
     void showSettings() {
-        new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("تنظیمات")
                 .setItems(new String[]{
                         "پاک کردن تاریخچه", "درباره برنامه"
-                }, (dialog, which) -> {
+                }, (d, which) -> {
                     if (which == 0) {
-                        new AlertDialog.Builder(this)
+                        AlertDialog confirm =
+                                new AlertDialog.Builder(this)
                                 .setTitle("پاک کردن تاریخچه؟")
                                 .setPositiveButton("پاک کردن",
-                                        (d, w) -> history.clear())
+                                        (x, w) -> history.clear())
                                 .setNegativeButton("انصراف", null)
-                                .show();
+                                .create();
+
+                        animateDialog(confirm);
                     } else {
-                        new AlertDialog.Builder(this)
+                        AlertDialog about =
+                                new AlertDialog.Builder(this)
                                 .setTitle("ماشین حساب")
                                 .setMessage("نسخه ۱")
                                 .setPositiveButton("بستن", null)
-                                .show();
+                                .create();
+
+                        animateDialog(about);
                     }
                 })
                 .setNegativeButton("بستن", null)
-                .show();
+                .create();
+
+        animateDialog(dialog);
     }
 }
