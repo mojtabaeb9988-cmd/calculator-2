@@ -45,8 +45,9 @@ public class MainActivity extends Activity {
         screen.addView(display,
             new LinearLayout.LayoutParams(-1, -1));
 
+        // فضای نمایشگر بیشتر؛ دکمه‌ها حدود ۵۵ درصد ارتفاع
         LinearLayout.LayoutParams screenParams =
-            new LinearLayout.LayoutParams(-1, 0, 1.45f);
+            new LinearLayout.LayoutParams(-1, 0, 4.1f);
         screenParams.setMargins(0, 0, 0, 15);
         root.addView(screen, screenParams);
 
@@ -119,7 +120,7 @@ public class MainActivity extends Activity {
             float w = getWidth();
             float h = getHeight();
 
-            float d = Math.min(w, h) - 22;
+            float d = Math.min(w, h) - 44;
             float cx = w / 2f;
             float cy = h / 2f;
 
@@ -135,26 +136,26 @@ public class MainActivity extends Activity {
                         cx + d / 2f, cy + d / 2f);
             }
 
-            float radius = pill ? d / 2f : d / 2f;
+            float radius = d / 2f;
             int base = special ? PURPLE :
                     Color.rgb(250, 251, 255);
 
-            // سایه پایین و راست
+            // سایه تیره‌تر و عمیق‌تر
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(base);
-            paint.setShadowLayer(13, 6, 7,
-                    Color.argb(65, 75, 78, 105));
+            paint.setShadowLayer(18, 7, 9,
+                    Color.argb(105, 65, 68, 100));
             canvas.drawRoundRect(r, radius, radius, paint);
 
-            // سایه روشن بالا و چپ
+            // برجستگی روشن در بالا و چپ
             paint.clearShadowLayer();
-            paint.setShadowLayer(10, -5, -5,
-                    Color.argb(230, 255, 255, 255));
+            paint.setShadowLayer(14, -6, -6,
+                    Color.argb(245, 255, 255, 255));
             canvas.drawRoundRect(r, radius, radius, paint);
 
             paint.clearShadowLayer();
 
-            // سطح گرادیانی دکمه
+            // گرادیان دکمه‌ها
             LinearGradient gradient;
 
             if (special) {
@@ -167,7 +168,7 @@ public class MainActivity extends Activity {
                 gradient = new LinearGradient(
                     r.left, r.top, r.right, r.bottom,
                     Color.WHITE,
-                    Color.rgb(243, 245, 251),
+                    Color.rgb(239, 242, 250),
                     Shader.TileMode.CLAMP);
             }
 
@@ -175,21 +176,29 @@ public class MainActivity extends Activity {
             canvas.drawRoundRect(r, radius, radius, paint);
             paint.setShader(null);
 
-            // خط ظریف لبه
+            // لبه ظریف
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1.2f);
+            paint.setStrokeWidth(1.5f);
             paint.setColor(special ?
-                    Color.argb(100, 255, 255, 255) :
+                    Color.argb(120, 255, 255, 255) :
                     Color.rgb(255, 255, 255));
             canvas.drawRoundRect(r, radius, radius, paint);
             paint.setStyle(Paint.Style.FILL);
 
-            // نوشته دکمه
+            // نوشته بزرگ‌تر
             paint.setColor(special ? Color.WHITE : DARK);
             paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTextSize(label.length() > 2 ? 19 : 26);
+
+            if (label.matches("[0-9]") || label.equals(".")) {
+                paint.setTextSize(34);
+            } else if (label.length() > 2) {
+                paint.setTextSize(21);
+            } else {
+                paint.setTextSize(32);
+            }
+
             paint.setTypeface(Typeface.create(
-                    "sans-serif-medium", Typeface.NORMAL));
+                "sans-serif-medium", Typeface.NORMAL));
 
             Paint.FontMetrics fm = paint.getFontMetrics();
             float ty = cy - (fm.ascent + fm.descent) / 2f;
