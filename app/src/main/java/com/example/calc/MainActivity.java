@@ -92,7 +92,6 @@ public class MainActivity extends Activity {
         display.setTextDirection(View.TEXT_DIRECTION_LTR);
         display.setPadding(dp(8), 0, dp(8), 0);
         display.setTextColor(DARK);
-        display.setTextSize(48);
         display.setMaxLines(2);
 
         upper.addView(toolbar);
@@ -102,9 +101,7 @@ public class MainActivity extends Activity {
         root.addView(upper,
                 new LinearLayout.LayoutParams(-1, 0, 2.5f));
 
-        KeypadView keypad = new KeypadView();
-
-        root.addView(keypad,
+        root.addView(new KeypadView(),
                 new LinearLayout.LayoutParams(-1, 0, 5.7f));
 
         View bottomSpace = new View(this);
@@ -151,60 +148,77 @@ public class MainActivity extends Activity {
                     cx + d / 2, cy + d / 2);
         }
 
+        boolean isOperator(String s) {
+            return s.equals("÷") || s.equals("×")
+                    || s.equals("−") || s.equals("+")
+                    || s.equals("=");
+        }
+
         void drawKey(Canvas c, String s,
-                     float x, float y, float w, float h) {
+                     float x, float y, float w, float h,
+                     int pass) {
 
             RectF r = shape(s, x, y, w, h);
             float radius = r.height() / 2f;
-
-            boolean operator =
-                    s.equals("÷") || s.equals("×") ||
-                    s.equals("−") || s.equals("+") ||
-                    s.equals("=");
-
-            p.reset();
-            p.setAntiAlias(true);
-            p.setColor(Color.argb(105, 70, 85, 110));
-            p.setMaskFilter(new BlurMaskFilter(
-                    dp(7), BlurMaskFilter.Blur.NORMAL));
-
-            RectF shadow = new RectF(r);
-            shadow.offset(dp(2), dp(3));
-            c.drawRoundRect(shadow, radius, radius, p);
+            boolean operator = isOperator(s);
 
             p.reset();
             p.setAntiAlias(true);
 
-            int top = operator
-                    ? Color.rgb(255, 169, 58)
-                    : Color.rgb(252, 253, 255);
+            if (pass == 0) {
+                p.setColor(Color.argb(135, 65, 80, 110));
+                p.setMaskFilter(new BlurMaskFilter(
+                        dp(12), BlurMaskFilter.Blur.NORMAL));
 
-            int bottom = operator
-                    ? Color.rgb(239, 108, 20)
-                    : Color.rgb(218, 226, 239);
+                RectF shadow = new RectF(r);
+                shadow.offset(dp(3), dp(5));
+                c.drawRoundRect(shadow, radius, radius, p);
+                return;
+            }
 
-            p.setShader(new LinearGradient(
-                    0, r.top, 0, r.bottom,
-                    top, bottom,
-                    Shader.TileMode.CLAMP));
+            if (pass == 1) {
+                p.setColor(Color.argb(170, 255, 255, 255));
+                p.setMaskFilter(new BlurMaskFilter(
+                        dp(7), BlurMaskFilter.Blur.NORMAL));
 
-            c.drawRoundRect(r, radius, radius, p);
+                RectF highlight = new RectF(r);
+                highlight.offset(-dp(2), -dp(3));
+                c.drawRoundRect(highlight, radius, radius, p);
+                return;
+            }
 
-            p.setShader(null);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(dp(1));
-            p.setColor(operator
-                    ? Color.rgb(255, 178, 78)
-                    : Color.rgb(245, 248, 253));
+            if (pass == 2) {
+                int top = operator
+                        ? Color.rgb(255, 161, 48)
+                        : Color.rgb(253, 254, 255);
 
-            c.drawRoundRect(r, radius, radius, p);
+                int bottom = operator
+                        ? Color.rgb(225, 91, 12)
+                        : Color.rgb(211, 222, 238);
 
-            p.reset();
-            p.setAntiAlias(true);
+                p.setShader(new LinearGradient(
+                        0, r.top, 0, r.bottom,
+                        top, bottom,
+                        Shader.TileMode.CLAMP));
+
+                c.drawRoundRect(r, radius, radius, p);
+                return;
+            }
+
+            if (pass == 3) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(dp(1));
+                p.setColor(operator
+                        ? Color.rgb(255, 185, 91)
+                        : Color.rgb(248, 251, 255));
+
+                c.drawRoundRect(r, radius, radius, p);
+                return;
+            }
+
             p.setTextAlign(Paint.Align.CENTER);
             p.setTypeface(Typeface.create(
                     "sans-serif", Typeface.BOLD));
-
             p.setTextSize(dp(s.equals("AC") ? 22 : 29));
             p.setColor(operator ? Color.WHITE : DARK);
 
@@ -222,18 +236,21 @@ public class MainActivity extends Activity {
             float rowH = getHeight() / 5f;
             float width = getWidth();
 
-            for (int row = 0; row < keys.length; row++) {
-                float total = 0;
+            for (int pass = 0; pass < 5; pass++) {
+                for (int row = 0; row < keys.length; row++) {
+                    float total = 0;
 
-                for (String s : keys[row])
-                    total += weight(s);
+                    for (String s : keys[row])
+                        total += weight(s);
 
-                float x = 0;
+                    float x = 0;
 
-                for (String s : keys[row]) {
-                    float w = width * weight(s) / total;
-                    drawKey(c, s, x, row * rowH, w, rowH);
-                    x += w;
+                    for (String s : keys[row]) {
+                        float w = width * weight(s) / total;
+                        drawKey(c, s, x, row * rowH,
+                                w, rowH, pass);
+                        x += w;
+                    }
                 }
             }
         }
@@ -241,15 +258,14 @@ public class MainActivity extends Activity {
         String findKey(float x, float y) {
             float rowH = getHeight() / 5f;
 
-            if (x < 0 || x >= getWidth() ||
-                    y < 0 || y >= getHeight())
+            if (x < 0 || x >= getWidth()
+                    || y < 0 || y >= getHeight())
                 return "";
 
             int row = (int) (y / rowH);
             if (row >= keys.length) return "";
 
             float total = 0;
-
             for (String s : keys[row])
                 total += weight(s);
 
@@ -284,7 +300,6 @@ public class MainActivity extends Activity {
                     pressed = "";
                     return true;
             }
-
             return true;
         }
     }
@@ -316,6 +331,7 @@ public class MainActivity extends Activity {
             expression = "";
             first = 0;
             newInput = true;
+
         } else if (s.matches("[0-9]")) {
             if (newInput || input.equals("0")) {
                 input = s;
@@ -323,6 +339,7 @@ public class MainActivity extends Activity {
             } else if (input.length() < 15) {
                 input += s;
             }
+
         } else if (s.equals(".")) {
             if (newInput) {
                 input = "0.";
@@ -330,23 +347,28 @@ public class MainActivity extends Activity {
             } else if (!input.contains(".")) {
                 input += ".";
             }
+
         } else if (s.equals("±")) {
             if (input.startsWith("-"))
                 input = input.substring(1);
             else if (!input.equals("0"))
                 input = "-" + input;
+
         } else if (s.equals("%")) {
             input = format(Double.parseDouble(input) / 100);
+
         } else if (s.equals("=")) {
             if (!op.isEmpty() && !newInput) {
                 String old = expression + input;
                 input = format(calculate(
                         first, Double.parseDouble(input), op));
+
                 history.add(old + " = " + input);
                 expression = "";
                 op = "";
                 newInput = true;
             }
+
         } else {
             if (op.isEmpty()) {
                 first = Double.parseDouble(input);
