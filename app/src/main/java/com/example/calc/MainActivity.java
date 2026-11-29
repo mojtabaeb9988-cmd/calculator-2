@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.*;
+import android.graphics.drawable.*;
 import android.os.Bundle;
 import android.view.*;
 import android.view.animation.DecelerateInterpolator;
@@ -12,8 +13,8 @@ import java.util.ArrayList;
 
 public class MainActivity extends Activity {
 
-    final int BG = Color.rgb(255, 249, 239);
-    final int BUTTON = Color.rgb(255, 251, 242);
+    final int BG = Color.rgb(255, 251, 245);
+    final int BUTTON = Color.rgb(255, 253, 248);
     final int DARK = Color.rgb(39, 47, 64);
     final int ORANGE = Color.rgb(255, 120, 20);
     final int DEEP = Color.rgb(195, 65, 5);
@@ -27,6 +28,7 @@ public class MainActivity extends Activity {
     boolean finished = false;
 
     TextView display;
+    HorizontalScrollView displayScroll;
     ArrayList<String> history = new ArrayList<>();
 
     final String[][] keys = {
@@ -68,26 +70,32 @@ public class MainActivity extends Activity {
 
         toolbar.addView(historyIcon,
                 new LinearLayout.LayoutParams(dp(52), dp(48)));
-
         toolbar.addView(new Space(this),
                 new LinearLayout.LayoutParams(0, 1, 1));
-
         toolbar.addView(settingsIcon,
                 new LinearLayout.LayoutParams(dp(52), dp(48)));
-
         upper.addView(toolbar);
+
+        displayScroll = new HorizontalScrollView(this);
+        displayScroll.setHorizontalScrollBarEnabled(false);
+        displayScroll.setFillViewport(true);
+        displayScroll.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
 
         display = new TextView(this);
         display.setText("0");
         display.setTextColor(DARK);
         display.setTextSize(42);
+        display.setSingleLine(true);
         display.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         display.setTextDirection(View.TEXT_DIRECTION_LTR);
-        display.setSingleLine(true);
         display.setTypeface(Typeface.create(
                 "sans-serif-medium", Typeface.NORMAL));
 
-        upper.addView(display,
+        displayScroll.addView(display,
+                new HorizontalScrollView.LayoutParams(
+                        -2, -1));
+
+        upper.addView(displayScroll,
                 new LinearLayout.LayoutParams(-1, 0, 1));
 
         root.addView(upper,
@@ -119,9 +127,9 @@ public class MainActivity extends Activity {
                     getWidth() * 0.25f, 0,
                     getWidth() * 0.75f, getHeight(),
                     new int[]{
-                        Color.rgb(195, 65, 5),
-                        Color.rgb(255, 115, 15),
-                        Color.rgb(255, 190, 45)
+                            DEEP,
+                            Color.rgb(255, 115, 15),
+                            Color.rgb(255, 190, 45)
                     }, null, Shader.TileMode.CLAMP));
 
             Paint.FontMetrics fm = p.getFontMetrics();
@@ -139,6 +147,7 @@ public class MainActivity extends Activity {
         IconView(boolean gear) {
             super(MainActivity.this);
             this.gear = gear;
+            setClickable(true);
         }
 
         @Override
@@ -212,16 +221,43 @@ public class MainActivity extends Activity {
         }
 
         RectF shape(String s, float x, float y, float w, float h) {
-            float d = Math.max(1f, Math.min(w, h) - dp(14));
+            float d = Math.max(1f, Math.min(w, h) - dp(10));
             float cx = x + w / 2f;
             float cy = y + h / 2f;
 
             if (s.equals("0") || s.equals("=")) {
-                return new RectF(x + dp(7), cy-d/2,
-                        x+w-dp(7), cy+d/2);
+                return new RectF(x + dp(5), cy-d/2,
+                        x+w-dp(5), cy+d/2);
             }
 
             return new RectF(cx-d/2, cy-d/2, cx+d/2, cy+d/2);
+        }
+
+        void drawBoard(Canvas c) {
+            RectF board = new RectF(
+                    dp(5), dp(2), getWidth()-dp(5), getHeight()-dp(2));
+
+            p.reset();
+            p.setAntiAlias(true);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.rgb(247, 240, 228));
+            p.setShadowLayer(dp(8), 0, dp(3),
+                    Color.argb(65, 105, 90, 75));
+            c.drawRoundRect(board, dp(24), dp(24), p);
+
+            p.clearShadowLayer();
+            p.setShader(new LinearGradient(
+                    board.left, board.top, board.right, board.bottom,
+                    Color.rgb(255, 252, 245),
+                    Color.rgb(239, 230, 215),
+                    Shader.TileMode.CLAMP));
+            c.drawRoundRect(board, dp(24), dp(24), p);
+
+            p.setShader(null);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(dp(1));
+            p.setColor(Color.rgb(230, 219, 202));
+            c.drawRoundRect(board, dp(24), dp(24), p);
         }
 
         void drawButton(Canvas c, String s, RectF r, int pass) {
@@ -234,7 +270,6 @@ public class MainActivity extends Activity {
             p.reset();
             p.setAntiAlias(true);
             p.setStyle(Paint.Style.FILL);
-
             float radius = r.height() / 2f;
 
             if (pass == 0) {
@@ -261,7 +296,6 @@ public class MainActivity extends Activity {
                 p.setColor(Color.rgb(231, 220, 205));
             } else {
                 float size = r.height() * 0.40f;
-
                 if (s.matches("[0-9]")) size = r.height() * 0.70f;
                 else if (s.equals(".")) size = r.height() * 0.90f;
                 else if (s.equals("=")) size = r.height() * 0.58f;
@@ -296,6 +330,7 @@ public class MainActivity extends Activity {
 
         @Override
         protected void onDraw(Canvas c) {
+            drawBoard(c);
             float rh = rowHeight();
             float width = usableWidth();
 
@@ -307,7 +342,8 @@ public class MainActivity extends Activity {
                     float x = dp(12);
                     for (String s : keys[row]) {
                         float w = width * weight(s) / total;
-                        RectF r = shape(s, x, dp(6) + row * rh, w, rh);
+                        RectF r = shape(s, x,
+                                dp(6) + row * rh, w, rh);
                         drawButton(c, s, r, pass);
                         x += w;
                     }
@@ -325,7 +361,6 @@ public class MainActivity extends Activity {
                     float w = usableWidth() * weight(s) / total;
                     RectF r = shape(s, pos,
                             dp(6) + row * rowHeight(), w, rowHeight());
-
                     if (r.contains(x, y)) return s;
                     pos += w;
                 }
@@ -345,7 +380,6 @@ public class MainActivity extends Activity {
                 case MotionEvent.ACTION_UP:
                     String key = findKey(e.getX(), e.getY());
                     if (!key.isEmpty() && key.equals(pressed)) press(key);
-
                     pressed = "";
                     scale = 1f;
                     invalidate();
@@ -378,7 +412,10 @@ public class MainActivity extends Activity {
     }
 
     void updateDisplay() {
-        display.setText(expression + input);
+        String shown = expression + input;
+        display.setText(shown);
+        display.setTextSize(shown.length() > 24 ? 30 : 42);
+
         display.animate().cancel();
         display.setAlpha(0f);
         display.setTranslationY(dp(6));
@@ -388,6 +425,9 @@ public class MainActivity extends Activity {
                 .setDuration(180)
                 .setInterpolator(new DecelerateInterpolator())
                 .start();
+
+        displayScroll.post(() ->
+                displayScroll.fullScroll(View.FOCUS_RIGHT));
     }
 
     void press(String s) {
@@ -409,7 +449,7 @@ public class MainActivity extends Activity {
             if (newInput || input.equals("0")) {
                 input = s;
                 newInput = false;
-            } else if (input.length() < 15) {
+            } else {
                 input += s;
             }
 
@@ -439,13 +479,16 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {}
 
         } else if (s.equals("=")) {
-            if (!op.isEmpty() && !input.equals("خطا")) {
+            if (!op.isEmpty() && !newInput && !input.equals("خطا")) {
                 try {
                     String full = expression + input;
-                    input = format(calculate(
-                            first, Double.parseDouble(input), op));
-                    history.add(full + " = " + input);
-                    expression = "";
+                    double result = calculate(
+                            first, Double.parseDouble(input), op);
+                    String answer = format(result);
+
+                    history.add(full + " = " + answer);
+                    expression = full + " = ";
+                    input = answer;
                     op = "";
                     newInput = true;
                     finished = true;
@@ -455,25 +498,31 @@ public class MainActivity extends Activity {
         } else if (s.equals("+") || s.equals("−")
                 || s.equals("×") || s.equals("÷")) {
             try {
-                double current = Double.parseDouble(input);
-
-                if (!op.isEmpty() && !newInput) {
-                    first = calculate(first, current, op);
-                    input = format(first);
-                } else if (op.isEmpty()) {
-                    first = current;
-                }
-
-                if (!Double.isNaN(first) && !Double.isInfinite(first)) {
-                    op = s;
-                    expression = input + " " + s + " ";
-                    newInput = true;
-                    finished = false;
-                } else {
-                    input = "خطا";
+                if (finished) {
                     expression = "";
                     op = "";
-                    newInput = true;
+                    finished = false;
+                    newInput = false;
+                }
+
+                if (newInput && !op.isEmpty()) {
+                    expression = expression.substring(
+                            0, expression.length() - 3) + " " + s + " ";
+                    op = s;
+                } else {
+                    double current = Double.parseDouble(input);
+                    if (op.isEmpty()) first = current;
+                    else first = calculate(first, current, op);
+
+                    if (Double.isNaN(first) || Double.isInfinite(first)) {
+                        input = "خطا";
+                        expression = "";
+                        op = "";
+                    } else {
+                        expression += input + " " + s + " ";
+                        op = s;
+                        newInput = true;
+                    }
                 }
             } catch (Exception ignored) {}
         }
@@ -486,7 +535,14 @@ public class MainActivity extends Activity {
         Window w = d.getWindow();
         if (w == null) return;
 
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(BUTTON);
+        bg.setCornerRadius(dp(24));
+        bg.setStroke(dp(1), Color.rgb(231, 220, 205));
+        w.setBackgroundDrawable(new InsetDrawable(bg, dp(12)));
+
         View v = w.getDecorView();
+        v.setElevation(dp(12));
         v.setAlpha(0f);
         v.setScaleX(0.94f);
         v.setScaleY(0.94f);
