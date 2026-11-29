@@ -18,7 +18,6 @@ public class MainActivity extends Activity {
 
     int BG = Color.rgb(238, 243, 251);
     int DARK = Color.rgb(39, 47, 64);
-    int ORANGE = Color.rgb(255, 139, 35);
 
     String input = "0";
     String op = "";
@@ -76,7 +75,7 @@ public class MainActivity extends Activity {
 
         TextView title = new TextView(this);
         title.setText("Calculator");
-        title.setTextTextDirection(View.TEXT_DIRECTION_LTR);
+        title.setTextDirection(View.TEXT_DIRECTION_LTR);
         title.setTextColor(DARK);
         title.setTextSize(17);
         title.setGravity(Gravity.CENTER);
@@ -98,24 +97,19 @@ public class MainActivity extends Activity {
 
         upper.addView(toolbar);
         upper.addView(display,
-                new LinearLayout.LayoutParams(
-                        -1, 0, 1));
+                new LinearLayout.LayoutParams(-1, 0, 1));
 
         root.addView(upper,
-                new LinearLayout.LayoutParams(
-                        -1, 0, 2.5f));
+                new LinearLayout.LayoutParams(-1, 0, 2.5f));
 
         KeypadView keypad = new KeypadView();
 
         root.addView(keypad,
-                new LinearLayout.LayoutParams(
-                        -1, 0, 5.7f));
+                new LinearLayout.LayoutParams(-1, 0, 5.7f));
 
-        // فضای خالی پایین صفحه
         View bottomSpace = new View(this);
         root.addView(bottomSpace,
-                new LinearLayout.LayoutParams(
-                        -1, 0, 0.9f));
+                new LinearLayout.LayoutParams(-1, 0, 0.9f));
 
         setContentView(root);
         updateDisplay();
@@ -140,7 +134,6 @@ public class MainActivity extends Activity {
         RectF shape(String s, float x, float y,
                     float w, float h) {
 
-            // فاصله کم و یکنواخت بین دکمه‌ها
             float d = Math.min(w - dp(10), h - dp(16));
             d = Math.max(dp(12), d);
 
@@ -169,17 +162,16 @@ public class MainActivity extends Activity {
                     s.equals("−") || s.equals("+") ||
                     s.equals("=");
 
-            // سایه نرم
             p.reset();
             p.setAntiAlias(true);
             p.setColor(Color.argb(105, 70, 85, 110));
             p.setMaskFilter(new BlurMaskFilter(
                     dp(7), BlurMaskFilter.Blur.NORMAL));
+
             RectF shadow = new RectF(r);
             shadow.offset(dp(2), dp(3));
             c.drawRoundRect(shadow, radius, radius, p);
 
-            // سطح دکمه
             p.reset();
             p.setAntiAlias(true);
 
@@ -198,7 +190,6 @@ public class MainActivity extends Activity {
 
             c.drawRoundRect(r, radius, radius, p);
 
-            // لبه ظریف
             p.setShader(null);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(dp(1));
@@ -208,21 +199,16 @@ public class MainActivity extends Activity {
 
             c.drawRoundRect(r, radius, radius, p);
 
-            // نوشته دکمه
             p.reset();
             p.setAntiAlias(true);
             p.setTextAlign(Paint.Align.CENTER);
             p.setTypeface(Typeface.create(
                     "sans-serif", Typeface.BOLD));
 
-            p.setTextSize(dp(
-                    s.equals("AC") ? 22 : 29));
-
-            p.setColor(operator
-                    ? Color.WHITE : DARK);
+            p.setTextSize(dp(s.equals("AC") ? 22 : 29));
+            p.setColor(operator ? Color.WHITE : DARK);
 
             Paint.FontMetrics fm = p.getFontMetrics();
-
             float baseline = r.centerY()
                     - (fm.ascent + fm.descent) / 2f;
 
@@ -237,7 +223,6 @@ public class MainActivity extends Activity {
             float width = getWidth();
 
             for (int row = 0; row < keys.length; row++) {
-
                 float total = 0;
 
                 for (String s : keys[row])
@@ -247,7 +232,6 @@ public class MainActivity extends Activity {
 
                 for (String s : keys[row]) {
                     float w = width * weight(s) / total;
-
                     drawKey(c, s, x, row * rowH, w, rowH);
                     x += w;
                 }
@@ -287,10 +271,7 @@ public class MainActivity extends Activity {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     pressed = findKey(e.getX(), e.getY());
-                    if (pressed.isEmpty()) return false;
-                    setScaleX(1f);
-                    invalidate();
-                    return true;
+                    return !pressed.isEmpty();
 
                 case MotionEvent.ACTION_UP:
                     String s = findKey(e.getX(), e.getY());
