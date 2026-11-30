@@ -554,7 +554,6 @@ public class MainActivity extends Activity {
         bar.animateTo(next);
     }
 
-    // نوار جابه‌جایی بین ماشین حساب و AI
     class SwitchBar extends View{
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         float pos=0;
@@ -737,6 +736,14 @@ public class MainActivity extends Activity {
         ArrayList<ArrayList<Boolean>> savedErasers=new ArrayList<>();
         ArrayList<ArrayList<Ink.Stroke>> savedInk=new ArrayList<>();
 
+        // نوشته‌های ثبت‌شده در دفتر
+        ArrayList<String> savedExpressions=new ArrayList<>();
+        ArrayList<String> savedAnswers=new ArrayList<>();
+
+        // محاسباتی که منتظر نوبت ثبت هستند
+        ArrayList<String> pendingExpressions=new ArrayList<>();
+        ArrayList<String> pendingAnswers=new ArrayList<>();
+
         Path current;
         Ink.Stroke.Builder currentInk;
         ArrayList<Ink.Point> currentPoints;
@@ -744,6 +751,8 @@ public class MainActivity extends Activity {
         boolean erase=false;
         boolean modelReady=false;
         boolean recognizing=false;
+        boolean queueRunning=false;
+        boolean pageFullShown=false;
 
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         View paper;
@@ -753,9 +762,7 @@ public class MainActivity extends Activity {
 
         Handler handler=new Handler();
         Runnable recognizeRunnable;
-
-        String answerText="";
-        float answerX=0,answerY=0;
+        Runnable writeRunnable;
 
         InkPage(){
             super(MainActivity.this);
@@ -778,6 +785,7 @@ public class MainActivity extends Activity {
                 protected void onDraw(Canvas c){
                     c.drawColor(Color.WHITE);
 
+                    // خطوط دفتر
                     p.setStyle(Paint.Style.STROKE);
                     p.setStrokeWidth(dp(1));
                     p.setColor(Color.rgb(210,220,235));
@@ -785,6 +793,7 @@ public class MainActivity extends Activity {
                     for(int y=dp(35);y<getHeight();y+=dp(35))
                         c.drawLine(0,y,getWidth(),y,p);
 
+                    // دست‌خط در حال نوشته شدن
                     int layer=c.saveLayer(0,0,getWidth(),getHeight(),null);
 
                     for(int i=0;i<strokes.size();i++){
@@ -810,14 +819,51 @@ public class MainActivity extends Activity {
                     p.setXfermode(null);
                     c.restoreToCount(layer);
 
-                    if(!answerText.isEmpty()){
-                        p.setXfermode(null);
-                        p.setStyle(Paint.Style.FILL);
-                        p.setTypeface(Typeface.create("sans-serif-medium",1));
-                        p.setTextSize(dp(27));
-                        p.setColor(ORANGE);
+                    // نمایش محاسبات ثبت‌شده در دفتر
+                    drawSavedRows(c);
+                }
 
-                        c.drawText(answerText,answerX,answerY,p);
+                void drawSavedRows(Canvas c){
+                    if(savedExpressions.isEmpty())return;
+
+                    p.setXfermode(null);
+                    p.setStyle(Paint.Style.FILL);
+                    p.setTypeface(Typeface.create("sans-serif-medium",1));
+                    p.setTextAlign(Paint.Align.LEFT);
+
+                    float available=getWidth()-dp(20);
+                    float textSize=dp(23);
+
+                    for(int i=0;i<savedExpressions.size();i++){
+                        String expression=savedExpressions.get(i);
+                        String answer="= "+savedAnswers.get(i);
+
+                        float baseline=dp(28)+i*dp(35);
+
+                        p.setTextSize(textSize);
+
+                        float total=p.measureText(expression)+
+                            dp(8)+p.measureText(answer);
+
+                        // اگر عبارت طولانی باشد، متناسب با عرض دفتر کوچک می‌شود
+                        float scale=1f;
+
+                        if(total>available)
+                            scale=available/total;
+
+                        c.save();
+                        c.translate(dp(10),0);
+                        c.scale(scale,1f);
+
+                        p.setColor(DARK);
+                        c.drawText(expression,0,baseline,p);
+
+                        float x=p.measureText(expression)+dp(8);
+
+                        p.setColor(ORANGE);
+                        c.drawText(answer,x,baseline,p);
+
+                        c.restore();
                     }
                 }
 
@@ -825,7 +871,9 @@ public class MainActivity extends Activity {
                     int a=e.getActionMasked();
 
                     if(a==MotionEvent.ACTION_DOWN){
-                        answerText="";
+                        if(recognizeRunnable!=null)
+                            handler.removeCallbacks(recognizeRunnable);
+
                         recognizing=false;
 
                         current=new Path();
@@ -924,8 +972,11 @@ public class MainActivity extends Activity {
                     redoErasers.clear();
                     redoInk.clear();
 
-                    answerText="";
                     recognizing=false;
+
+                    if(recognizeRunnable!=null)
+                        handler.removeCallbacks(recognizeRunnable);
+
                     paper.invalidate();
                 }
             });
@@ -949,6 +1000,75 @@ public class MainActivity extends Activity {
             tools.addView(forward,new LayoutParams(dp(64),dp(56)));
 
             addView(tools,new LayoutParams(-1,dp(72)));
+        }
+
+        // تعداد خط‌های قابل استفاده دفتر
+        int getMaximumRows(){
+            if(paper.getHeight()<=0)return 0;
+
+            return Math.max(0,
+                (paper.getHeight()-dp(30))/dp(35)+1);
+        }
+
+        // ثبت محاسبه‌ها به ترتیب، با فاصله پنج ثانیه
+        void startWritingQueue(){
+            if(queueRunning)return;
+
+            queueRunning=true;
+
+            writeRunnable=new Runnable(){
+                @Override
+                public void run(){
+                    if(pendingExpressions.isEmpty()){
+                        queueRunning=false;
+                        return;
+                    }
+
+                    int max=getMaximumRows();
+
+                    if(savedExpressions.size()>=max){
+                        showPageFull();
+                        pendingExpressions.clear();
+                        pendingAnswers.clear();
+                        queueRunning=false;
+                        return;
+                    }
+
+                    savedExpressions.add(pendingExpressions.remove(0));
+                    savedAnswers.add(pendingAnswers.remove(0));
+
+                    paper.invalidate();
+
+                    if(savedExpressions.size()>=max){
+                        if(!pendingExpressions.isEmpty()){
+                            showPageFull();
+                            pendingExpressions.clear();
+                            pendingAnswers.clear();
+                        }
+
+                        queueRunning=false;
+                        return;
+                    }
+
+                    if(!pendingExpressions.isEmpty()){
+                        handler.postDelayed(this,5000);
+                    }else{
+                        queueRunning=false;
+                    }
+                }
+            };
+
+            handler.postDelayed(writeRunnable,5000);
+        }
+
+        void showPageFull(){
+            if(pageFullShown)return;
+
+            pageFullShown=true;
+
+            Toast.makeText(MainActivity.this,
+                "صفحه پر شده",
+                Toast.LENGTH_LONG).show();
         }
 
         void initializeRecognition(){
@@ -1153,35 +1273,62 @@ public class MainActivity extends Activity {
 
                 String answer=fmt(result);
 
-                answerText="= "+answer;
+                // تبدیل علامت‌ها به شکل معمول ماشین‌حساب
+                String typed=value
+                    .replace("*"," × ")
+                    .replace("/"," ÷ ")
+                    .replace("+"," + ")
+                    .replace("-"," − ");
 
-                RectF last=new RectF();
-                strokes.get(strokes.size()-1).computeBounds(last,true);
+                typed=typed.trim();
 
-                answerX=Math.max(dp(8),last.right+dp(8));
-
-                float width=paper.getWidth();
-
-                p.setTextSize(dp(27));
-                float textWidth=p.measureText(answerText);
-
-                if(answerX+textWidth>width-dp(8)){
-                    answerX=Math.max(dp(8),width-textWidth-dp(8));
+                // افزودن محاسبه به صف ثبت در دفتر
+                if(savedExpressions.size()+pendingExpressions.size()
+                    >=getMaximumRows()){
+                    showPageFull();
+                    clearHandwriting();
+                    return;
                 }
 
-                answerY=Math.min(paper.getHeight()-dp(12),
-                    last.bottom+dp(45));
+                pendingExpressions.add(typed);
+                pendingAnswers.add(answer);
 
-                if(answerY<dp(35))
-                    answerY=last.centerY()+dp(45);
+                // پاک شدن دست‌خط بعد از تشخیص موفق
+                clearHandwriting();
 
-                paper.invalidate();
+                // شروع تایمر پنج‌ثانیه‌ای
+                startWritingQueue();
 
             }catch(Exception e){
                 Toast.makeText(MainActivity.this,
                     "عبارت ریاضی واضح تشخیص داده نشد",
                     Toast.LENGTH_SHORT).show();
             }
+        }
+
+        void clearHandwriting(){
+            strokes.clear();
+            erasers.clear();
+            inkStrokes.clear();
+
+            actions.clear();
+            savedPaths.clear();
+            savedErasers.clear();
+            savedInk.clear();
+
+            redoStrokes.clear();
+            redoErasers.clear();
+            redoInk.clear();
+
+            current=null;
+            currentInk=null;
+
+            recognizing=false;
+
+            if(recognizeRunnable!=null)
+                handler.removeCallbacks(recognizeRunnable);
+
+            paper.invalidate();
         }
 
         TextView toolButton(String text){
@@ -1210,8 +1357,6 @@ public class MainActivity extends Activity {
             ArrayList<Path> old=savedPaths.remove(i);
             ArrayList<Boolean> oldE=savedErasers.remove(i);
             ArrayList<Ink.Stroke> oldInk=savedInk.remove(i);
-
-            answerText="";
 
             if(type==0){
                 int n=strokes.size()-1;
@@ -1244,7 +1389,6 @@ public class MainActivity extends Activity {
             savedErasers.add(null);
             savedInk.add(null);
 
-            answerText="";
             paper.invalidate();
         }
 
@@ -1311,8 +1455,15 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy(){
-        if(ink!=null&&ink.recognizer!=null){
-            ink.recognizer.close();
+        if(ink!=null){
+            if(ink.recognizer!=null)
+                ink.recognizer.close();
+
+            if(ink.recognizeRunnable!=null)
+                ink.handler.removeCallbacks(ink.recognizeRunnable);
+
+            if(ink.writeRunnable!=null)
+                ink.handler.removeCallbacks(ink.writeRunnable);
         }
 
         super.onDestroy();
