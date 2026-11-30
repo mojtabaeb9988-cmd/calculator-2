@@ -1,3 +1,4 @@
+
 package com.example.calc;
 
 import android.app.*;
@@ -14,7 +15,6 @@ import android.animation.*;
 import java.util.ArrayList;
 import java.util.Locale;
 
-import com.google.mlkit.common.MlKitException;
 import com.google.mlkit.common.model.DownloadConditions;
 import com.google.mlkit.common.model.RemoteModelManager;
 import com.google.mlkit.vision.digitalink.recognition.*;
@@ -1586,10 +1586,8 @@ public class MainActivity extends Activity {
             entries.add(entry);
             redoEntries.clear();
 
-            // جواب بلافاصله کنار دست‌نوشته نمایش داده می‌شود.
             paper.invalidate();
 
-            // مسیرهای این عبارت به ورودی بعدی منتقل نمی‌شوند.
             paths.clear();
             erased.clear();
             paper.strokePoints.clear();
@@ -2311,10 +2309,11 @@ public class MainActivity extends Activity {
 
                 removedPaths.add(paths.remove(index));
 
-                if(index<strokePoints.size()) {
+                // اصلاح: strokePoints متعلق به PaperView است.
+                if(index<paper.strokePoints.size()) {
 
                     removedPoints.add(
-                        strokePoints.remove(index)
+                        paper.strokePoints.remove(index)
                     );
                 }
 
@@ -2357,9 +2356,10 @@ public class MainActivity extends Activity {
                 paths.add(path);
                 erased.add(false);
 
+                // اصلاح: strokePoints متعلق به PaperView است.
                 if(!removedPoints.isEmpty()) {
 
-                    strokePoints.add(
+                    paper.strokePoints.add(
                         removedPoints.remove(
                             removedPoints.size()-1
                         )
