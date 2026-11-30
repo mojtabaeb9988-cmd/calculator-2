@@ -1,9 +1,11 @@
 plugins {
     id 'com.android.application'
 }
+
 android {
     namespace 'com.example.calc'
     compileSdk 34
+
     defaultConfig {
         applicationId 'com.example.calc'
         minSdk 29
@@ -11,4 +13,8 @@ android {
         versionCode 1
         versionName '1.0'
     }
+}
+
+dependencies {
+    implementation 'com.google.mlkit:digital-ink-recognition:19.0.0'
 }
