@@ -374,40 +374,6 @@ public class MainActivity extends Activity {
         bar.animateTo(next);
     }
 
-    class SwitchBar extends View{
-        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        float pos=0;
-        ValueAnimator anim;
-        SwitchBar(){super(MainActivity.this);}
-        void animateTo(boolean next){
-            if(anim!=null)anim.cancel();
-            anim=ValueAnimator.ofFloat(pos,next?1:0);
-            anim.setDuration(220);
-            anim.addUpdateListener(a->{pos=(float)a.getAnimatedValue();invalidate();});
-            anim.start();
-        }
-        protected void onDraw(Canvas c){
-            float w=getWidth(),h=getHeight(),half=w/2;
-            p.setColor(Color.rgb(239,230,215));
-            c.drawRoundRect(new RectF(0,0,w,h),h/2,h/2,p);
-            p.setColor(Color.rgb(255,225,190));
-            c.drawRoundRect(new RectF(pos*half+dp(4),dp(4),
-                (pos+1)*half-dp(4),h-dp(4)),h/2,h/2,p);
-            p.setColor(DARK);p.setTextAlign(Paint.Align.CENTER);
-            p.setTextSize(dp(14));
-            c.drawText("Calculator",half/2,h*.79f,p);
-            c.drawText("AI",half*1.5f,h*.79f,p);
-            p.setTextSize(dp(19));
-            c.drawText("▦",half/2,h*.40f,p);
-            c.drawText("✦",half*1.5f,h*.40f,p);
-        }
-        public boolean onTouchEvent(MotionEvent e){
-            if(e.getActionMasked()==1)switchPage(e.getX()>getWidth()/2f);
-            return true;
-        }
-    }
-
-    // محاسبه عبارت با رعایت تقدم ضرب و تقسیم
     class MathParser{
         String s;
         int pos=0;
@@ -483,7 +449,9 @@ public class MainActivity extends Activity {
         ArrayList<Ink.Stroke> inkStrokes=new ArrayList<>();
         ArrayList<Ink.Stroke> redoInk=new ArrayList<>();
 
-        ArrayList<ArrayList<Path>> redoStrokes=new ArrayList<>();
+        // اصلاح نوع داده برای رفع خطای کامپایل
+        ArrayList<Path> redoStrokes=new ArrayList<>();
+
         ArrayList<Boolean> redoErasers=new ArrayList<>();
 
         ArrayList<Integer> actions=new ArrayList<>();
