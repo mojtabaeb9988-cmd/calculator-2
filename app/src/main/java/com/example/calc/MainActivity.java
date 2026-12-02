@@ -5,6 +5,10 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Build;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
+import android.view.WindowManager;
 import android.util.Rational;
 import android.graphics.*;
 import android.graphics.drawable.*;
@@ -48,6 +52,12 @@ public class MainActivity extends Activity {
     View calculator;
     InkPage ink;
     SwitchBar bar;
+
+    WindowManager windowManager;
+    View floatingView;
+    WindowManager.LayoutParams floatingParams;
+    boolean floatingShown=false;
+    boolean waitingOverlayPermission=false;
 
     int dp(float v){
         return (int)(v*getResources().getDisplayMetrics().density+.5f);
@@ -172,16 +182,115 @@ public class MainActivity extends Activity {
     }
 
     void minimizeCalculator(){
-
-        if(Build.VERSION.SDK_INT>=26){
-            try{
-                PictureInPictureParams params=
-                    new PictureInPictureParams.Builder()
-                        .setAspectRatio(new Rational(9,16))
-                        .build();
-                enterPictureInPictureMode(params);
-            }catch(Exception ignored){}
+        if(Build.VERSION.SDK_INT>=23 && !Settings.canDrawOverlays(this)){
+            waitingOverlayPermission=true;
+            Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:"+getPackageName()));
+            startActivity(i);
+            return;
         }
+        showFloatingCalculator();
+    }
+
+    @Override
+    protected void onResume(){
+        super.onResume();
+        if(waitingOverlayPermission){
+            waitingOverlayPermission=false;
+            if(Build.VERSION.SDK_INT<23 || Settings.canDrawOverlays(this))
+                showFloatingCalculator();
+        }
+    }
+
+    void showFloatingCalculator(){
+        if(floatingShown || calculator==null || pages==null)return;
+        windowManager=(WindowManager)getSystemService(WINDOW_SERVICE);
+        if(windowManager==null)return;
+
+        ViewGroup parent=(ViewGroup)calculator.getParent();
+        if(parent!=null)parent.removeView(calculator);
+
+        LinearLayout shell=new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setBackground(makeRound(BG,dp(20)));
+        shell.setClipToOutline(true);
+        shell.setElevation(dp(14));
+
+        LinearLayout head=new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(dp(14),0,dp(8),0);
+        head.setBackground(makeRound(Color.rgb(242,231,214),dp(18)));
+        TextView caption=new TextView(this);
+        caption.setText("ماشین حساب");
+        caption.setTextColor(DARK);
+        caption.setTextSize(15);
+        caption.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        head.addView(caption,new LinearLayout.LayoutParams(0,dp(42),1));
+        TextView close=new TextView(this);
+        close.setText("×");
+        close.setTextSize(27);
+        close.setTextColor(DEEP);
+        close.setGravity(Gravity.CENTER);
+        head.addView(close,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        shell.addView(head,new LinearLayout.LayoutParams(-1,dp(42)));
+        shell.addView(calculator,new LinearLayout.LayoutParams(-1,0,1));
+
+        close.setOnClickListener(v->closeFloatingCalculator());
+        head.setOnTouchListener(new View.OnTouchListener(){
+            float sx,sy; int ox,oy;
+            public boolean onTouch(View v,MotionEvent e){
+                if(e.getAction()==MotionEvent.ACTION_DOWN){
+                    sx=e.getRawX(); sy=e.getRawY();
+                    ox=floatingParams.x; oy=floatingParams.y;
+                    return true;
+                }
+                if(e.getAction()==MotionEvent.ACTION_MOVE){
+                    floatingParams.x=ox+(int)(e.getRawX()-sx);
+                    floatingParams.y=oy+(int)(e.getRawY()-sy);
+                    try{windowManager.updateViewLayout(floatingView,floatingParams);}catch(Exception ignored){}
+                    return true;
+                }
+                return e.getAction()==MotionEvent.ACTION_UP;
+            }
+        });
+
+        int type=Build.VERSION.SDK_INT>=26?
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:
+            WindowManager.LayoutParams.TYPE_PHONE;
+        int width=Math.min(dp(350),getResources().getDisplayMetrics().widthPixels-dp(24));
+        int height=Math.min(dp(590),(int)(getResources().getDisplayMetrics().heightPixels*.78f));
+        floatingParams=new WindowManager.LayoutParams(width,height,type,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
+        floatingParams.gravity=Gravity.TOP|Gravity.START;
+        floatingParams.x=dp(12);
+        floatingParams.y=dp(90);
+        floatingView=shell;
+        try{
+            windowManager.addView(floatingView,floatingParams);
+            floatingShown=true;
+        }catch(Exception ex){
+            shell.removeView(calculator);
+            pages.addView(calculator,0);
+            floatingView=null;
+        }
+    }
+
+    void closeFloatingCalculator(){
+        if(!floatingShown)return;
+        try{windowManager.removeViewImmediate(floatingView);}catch(Exception ignored){}
+        floatingShown=false;
+        floatingView=null;
+        if(calculator.getParent() instanceof ViewGroup)
+            ((ViewGroup)calculator.getParent()).removeView(calculator);
+        if(calculator.getParent()==null)pages.addView(calculator,0);
+        calculator.setVisibility(View.VISIBLE);
+    }
+
+    GradientDrawable makeRound(int color,int radius){
+        GradientDrawable d=new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        return d;
     }
 
     class MinimizeView extends View{
@@ -403,39 +512,26 @@ public class MainActivity extends Activity {
             return nearest;
         }
 
-        // هاله‌ی کوچک روی خود دکمه؛ این افکت قبلی حفظ شده است.
+        // نور کوچک روی خود دکمه لمس‌شده؛ شدت آن عمداً حفظ شده است.
         void drawTouchGlow(Canvas c,RectF keyRect,String key){
-
-            if(!touching||activeKey.isEmpty()||!activeKey.equals(key))
-                return;
-
-            boolean equals=down.equals("=");
-            int centerColor=equals
-                ? Color.argb(112,255,255,255)
-                : Color.argb(118,255,145,65);
-            int middleColor=equals
-                ? Color.argb(58,255,255,255)
-                : Color.argb(58,255,160,85);
-            int edgeColor=Color.argb(0,255,145,65);
-
+            if(!touching||down.isEmpty()||!down.equals(key))return;
+            boolean equals=key.equals("=");
+            int center=equals?Color.argb(112,255,255,255):Color.argb(118,255,145,65);
+            int middle=equals?Color.argb(58,255,255,255):Color.argb(58,255,160,85);
+            int edge=Color.argb(0,255,145,65);
             float radius=Math.max(keyRect.width(),keyRect.height())*1.08f;
-            float glowX=Math.max(keyRect.left,Math.min(touchX,keyRect.right));
-            float glowY=Math.max(keyRect.top,Math.min(touchY,keyRect.bottom));
-
+            float gx=Math.max(keyRect.left,Math.min(touchX,keyRect.right));
+            float gy=Math.max(keyRect.top,Math.min(touchY,keyRect.bottom));
             c.save();
             Path clip=new Path();
-            clip.addRoundRect(keyRect,keyRect.height()/2f,
-                keyRect.height()/2f,Path.Direction.CW);
+            clip.addRoundRect(keyRect,keyRect.height()/2f,keyRect.height()/2f,Path.Direction.CW);
             c.clipPath(clip);
-
             glowPaint.reset();
             glowPaint.setAntiAlias(true);
             glowPaint.setDither(true);
-            glowPaint.setShader(new RadialGradient(
-                glowX,glowY,radius,
-                new int[]{centerColor,middleColor,edgeColor},
-                new float[]{0f,.52f,1f},Shader.TileMode.CLAMP));
-            c.drawCircle(glowX,glowY,radius,glowPaint);
+            glowPaint.setShader(new RadialGradient(gx,gy,radius,
+                new int[]{center,middle,edge},new float[]{0f,.52f,1f},Shader.TileMode.CLAMP));
+            c.drawCircle(gx,gy,radius,glowPaint);
             glowPaint.setShader(null);
             c.restore();
         }
@@ -448,11 +544,11 @@ public class MainActivity extends Activity {
 
             boolean equals=down.equals("=");
             int center=equals
-                ? Color.argb(150,255,255,255)
-                : Color.argb(158,255,132,45);
+                ? Color.argb(42,255,255,255)
+                : Color.argb(42,255,132,45);
             int mid=equals
-                ? Color.argb(78,255,255,255)
-                : Color.argb(88,255,155,75);
+                ? Color.argb(16,255,255,255)
+                : Color.argb(16,255,155,75);
             int edge=Color.argb(0,255,135,45);
 
             c.save();
@@ -464,10 +560,10 @@ public class MainActivity extends Activity {
             glowPaint.setAntiAlias(true);
             glowPaint.setDither(true);
             glowPaint.setShader(new RadialGradient(
-                touchX,touchY,dp(112),
+                touchX,touchY,dp(96),
                 new int[]{center,mid,edge},
                 new float[]{0f,.48f,1f},Shader.TileMode.CLAMP));
-            c.drawCircle(touchX,touchY,dp(112),glowPaint);
+            c.drawCircle(touchX,touchY,dp(96),glowPaint);
             glowPaint.setShader(null);
             c.restore();
         }
@@ -551,10 +647,11 @@ public class MainActivity extends Activity {
 
             c.drawRoundRect(board,dp(24),dp(24),p);
 
-            for(int pass=0;pass<5;pass++){
+            // نور ابتدا روی زمینه رسم می‌شود؛ سپس سطح دکمه‌ها روی آن قرار می‌گیرد.
+            // به این ترتیب نور فقط از فاصله‌های بین دکمه‌ها دیده می‌شود.
+            drawFingerGlow(c,board);
 
-                if(pass==4)
-                    drawFingerGlow(c,board);
+            for(int pass=0;pass<5;pass++){
 
                 for(int r=0;r<5;r++){
 
@@ -602,7 +699,6 @@ public class MainActivity extends Activity {
                         }else{
 
                             drawTouchGlow(c,a,s);
-
                             p.setShader(null);
                             p.clearShadowLayer();
                             p.setTextAlign(Paint.Align.CENTER);
@@ -1052,13 +1148,7 @@ public class MainActivity extends Activity {
             p.setColor(Color.rgb(239,230,215));
             c.drawRoundRect(new RectF(0,0,w,h),h/2,h/2,p);
 
-            p.setColor(Color.rgb(255,225,190));
-            c.drawRoundRect(
-                new RectF(pos*half+dp(4),dp(4),
-                    (pos+1)*half-dp(4),h-dp(4)),
-                h/2,h/2,p);
-
-            // افکت لمسی جدا از انیمیشن انتخاب فعلی؛ روی هر دو گزینه کار می‌کند.
+            // نور لمسی پشت سطح انتخاب‌شده رسم می‌شود تا روی نوشته‌ها و سطح آن نیفتد.
             if(touching){
                 c.save();
                 Path clip=new Path();
@@ -1069,13 +1159,19 @@ public class MainActivity extends Activity {
                 glowPaint.setDither(true);
                 glowPaint.setShader(new RadialGradient(
                     touchX,touchY,dp(88),
-                    new int[]{Color.argb(145,255,135,55),
-                        Color.argb(75,255,155,85),Color.argb(0,255,145,65)},
+                    new int[]{Color.argb(68,255,135,55),
+                        Color.argb(30,255,155,85),Color.argb(0,255,145,65)},
                     new float[]{0f,.5f,1f},Shader.TileMode.CLAMP));
                 c.drawCircle(touchX,touchY,dp(88),glowPaint);
                 glowPaint.setShader(null);
                 c.restore();
             }
+
+            p.setColor(Color.rgb(255,225,190));
+            c.drawRoundRect(
+                new RectF(pos*half+dp(4),dp(4),
+                    (pos+1)*half-dp(4),h-dp(4)),
+                h/2,h/2,p);
 
             p.setColor(DARK);
             p.setTextAlign(Paint.Align.CENTER);
@@ -2564,6 +2660,11 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy(){
+
+        if(floatingShown && windowManager!=null && floatingView!=null){
+            try{windowManager.removeViewImmediate(floatingView);}catch(Exception ignored){}
+            floatingShown=false;
+        }
 
         if(ink!=null){
 
