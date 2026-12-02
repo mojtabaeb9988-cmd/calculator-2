@@ -96,19 +96,7 @@ public class MainActivity extends Activity {
         loadTheme();
         ai=getSharedPreferences("calculator_settings",MODE_PRIVATE).getBoolean("last_ai_page",false);
 
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
-        if(Build.VERSION.SDK_INT>=23){
-            View decor=getWindow().getDecorView();
-            int flags=decor.getSystemUiVisibility();
-            if(darkMode) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            else flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            if(Build.VERSION.SDK_INT>=26){
-                if(darkMode) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-                else flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-            }
-            decor.setSystemUiVisibility(flags);
-        }
+        applySystemBarTheme();
 
         LinearLayout root=new LinearLayout(this);
         mainRoot=root;
@@ -137,7 +125,89 @@ public class MainActivity extends Activity {
         originalBarLp.setMargins(dp(18),dp(4),dp(18),dp(10));
         root.addView(bar,originalBarLp);
 
-        setContentView(root);
+        showPremiumIntro(root);
+    }
+
+    void applySystemBarTheme(){
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        if(Build.VERSION.SDK_INT>=23){
+            View decor=getWindow().getDecorView();
+            int flags=decor.getSystemUiVisibility();
+            if(darkMode) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            else flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if(Build.VERSION.SDK_INT>=26){
+                if(darkMode) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                else flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            decor.setSystemUiVisibility(flags);
+        }
+    }
+
+    void showPremiumIntro(View appRoot){
+        getWindow().setStatusBarColor(Color.WHITE);
+        getWindow().setNavigationBarColor(Color.WHITE);
+        if(Build.VERSION.SDK_INT>=23){
+            View decor=getWindow().getDecorView();
+            int flags=decor.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if(Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility(flags);
+        }
+        FrameLayout splash=new FrameLayout(this);
+        splash.setBackgroundColor(Color.WHITE);
+
+        TextView brand=new TextView(this);
+        brand.setText("Premium Calculator");
+        brand.setTextColor(Color.rgb(20,20,20));
+        brand.setTextSize(29);
+        brand.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        brand.setLetterSpacing(.045f);
+        brand.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams brandLp=new FrameLayout.LayoutParams(
+            -2,-2,Gravity.CENTER);
+        splash.addView(brand,brandLp);
+
+        brand.setAlpha(0f);
+        brand.setScaleX(.78f);
+        brand.setScaleY(.78f);
+        brand.animate().alpha(1f).scaleX(1.04f).scaleY(1.04f)
+            .setStartDelay(120).setDuration(850)
+            .setInterpolator(new DecelerateInterpolator()).withEndAction(()->
+                brand.animate().scaleX(1f).scaleY(1f).setDuration(380)
+                    .setInterpolator(new DecelerateInterpolator()).start()
+            ).start();
+
+        setContentView(splash);
+        new Handler(Looper.getMainLooper()).postDelayed(()->{
+            setContentView(appRoot);
+            applySystemBarTheme();
+            animateAppEntrance();
+        },3000);
+    }
+
+    void animateAppEntrance(){
+        if(pages!=null){
+            for(int i=0;i<pages.getChildCount();i++){
+                View child=pages.getChildAt(i);
+                if(child.getVisibility()!=View.VISIBLE)continue;
+                child.setAlpha(0f);
+                child.setScaleX(.72f);
+                child.setScaleY(.72f);
+                child.setTranslationY(dp(18));
+                child.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                    .translationY(0f).setStartDelay(i*90L).setDuration(680)
+                    .setInterpolator(new DecelerateInterpolator(1.7f)).start();
+            }
+        }
+        if(bar!=null){
+            bar.setAlpha(0f);
+            bar.setScaleX(.72f);
+            bar.setScaleY(.72f);
+            bar.setTranslationY(dp(22));
+            bar.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                .setStartDelay(140).setDuration(700)
+                .setInterpolator(new DecelerateInterpolator(1.7f)).start();
+        }
     }
 
     View makeCalculator(){
@@ -295,33 +365,33 @@ public class MainActivity extends Activity {
         caption.setGravity(Gravity.CENTER);
         head.addView(caption,new LinearLayout.LayoutParams(0,dp(42),1));
 
-        TextView restore=new TextView(this);
-        restore.setText("↗");
-        restore.setTextSize(22);
-        restore.setTextColor(DARK);
-        restore.setGravity(Gravity.CENTER);
+        RestoreWindowIcon restore=new RestoreWindowIcon();
         restore.setContentDescription("بازگشت به حالت تمام صفحه");
-        head.addView(restore,new LinearLayout.LayoutParams(dp(40),dp(42)));
+        LinearLayout.LayoutParams restoreLp=new LinearLayout.LayoutParams(dp(38),dp(42));
+        restoreLp.setMargins(0,0,dp(10),0);
+        head.addView(restore,restoreLp);
 
         TextView close=new TextView(this);
         close.setText("×");
         close.setTextSize(27);
         close.setTextColor(DEEP);
         close.setGravity(Gravity.CENTER);
-        close.setContentDescription("بستن پنجره شناور و بازگشت");
-        head.addView(close,new LinearLayout.LayoutParams(dp(40),dp(42)));
+        close.setContentDescription("بستن کامل ماشین حساب شناور");
+        head.addView(close,new LinearLayout.LayoutParams(dp(38),dp(42)));
         shell.addView(head,new LinearLayout.LayoutParams(-1,dp(42)));
 
         floatingContent=new LinearLayout(this);
         floatingContent.setOrientation(LinearLayout.VERTICAL);
         floatingContent.addView(pages,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout.LayoutParams floatingBarLp=new LinearLayout.LayoutParams(-1,dp(58));
-        floatingBarLp.setMargins(dp(8),dp(1),dp(8),dp(4));
+        // برای دستگیره تغییر اندازه در گوشه پایین راست، فضای خالی رزرو می‌شود.
+        floatingBarLp.setMargins(dp(8),dp(1),dp(40),dp(4));
         floatingContent.addView(bar,floatingBarLp);
         shell.addView(floatingContent,new LinearLayout.LayoutParams(-1,0,1));
 
-        close.setOnClickListener(v->restoreFullScreen());
+        // آیکون دو مستطیل فقط ظاهر دکمه بازگشت است؛ عملکرد قبلی آن حفظ می‌شود.
         restore.setOnClickListener(v->restoreFullScreen());
+        close.setOnClickListener(v->closeFloatingAndExit());
 
         // جابه‌جایی پنجره با کشیدن عنوان؛ دکمه‌های برگشت و بستن مستقل می‌مانند.
         caption.setOnTouchListener(new View.OnTouchListener(){
@@ -356,7 +426,39 @@ public class MainActivity extends Activity {
         floatingParams.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;
         floatingParams.x=0;
         floatingParams.y=Math.max(dp(35),(screenH-height)/2);
-        floatingView=shell;
+
+        FrameLayout floatingFrame=new FrameLayout(this);
+        floatingFrame.setBackgroundColor(Color.TRANSPARENT);
+        floatingFrame.addView(shell,new FrameLayout.LayoutParams(-1,-1));
+        ResizeHandle resizeHandle=new ResizeHandle();
+        FrameLayout.LayoutParams resizeLp=new FrameLayout.LayoutParams(dp(38),dp(38),Gravity.RIGHT|Gravity.BOTTOM);
+        floatingFrame.addView(resizeHandle,resizeLp);
+        resizeHandle.setOnTouchListener(new View.OnTouchListener(){
+            float startX,startY;
+            int startW,startH;
+            public boolean onTouch(View v,MotionEvent e){
+                if(e.getAction()==MotionEvent.ACTION_DOWN){
+                    startX=e.getRawX(); startY=e.getRawY();
+                    startW=floatingParams.width; startH=floatingParams.height;
+                    return true;
+                }
+                if(e.getAction()==MotionEvent.ACTION_MOVE){
+                    int maxW=getResources().getDisplayMetrics().widthPixels-dp(20);
+                    int maxH=getResources().getDisplayMetrics().heightPixels-dp(70);
+                    floatingParams.width=Math.max(dp(230),Math.min(maxW,
+                        startW+(int)(e.getRawX()-startX)));
+                    floatingParams.height=Math.max(dp(350),Math.min(maxH,
+                        startH+(int)(e.getRawY()-startY)));
+                    try{
+                        windowManager.updateViewLayout(floatingView,floatingParams);
+                        floatingView.requestLayout();
+                    }catch(Exception ignored){}
+                    return true;
+                }
+                return e.getAction()==MotionEvent.ACTION_UP || e.getAction()==MotionEvent.ACTION_CANCEL;
+            }
+        });
+        floatingView=floatingFrame;
 
         try{
             windowManager.addView(floatingView,floatingParams);
@@ -397,6 +499,13 @@ public class MainActivity extends Activity {
         floatingShown=false;
         floatingView=null;
         restoreViewsToMainRoot();
+    }
+
+    void closeFloatingAndExit(){
+        if(!floatingShown)return;
+        closeFloatingCalculator();
+        if(Build.VERSION.SDK_INT>=21)finishAndRemoveTask();
+        else finish();
     }
 
     void restoreFullScreen(){
@@ -1253,6 +1362,41 @@ public class MainActivity extends Activity {
         bar.animateTo(next);
     }
 
+    class RestoreWindowIcon extends View{
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        RestoreWindowIcon(){super(MainActivity.this);}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            float cx=getWidth()/2f, cy=getHeight()/2f;
+            float rw=dp(17), rh=dp(16);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1.8f));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setColor(DARK);
+            canvas.drawRoundRect(new RectF(cx-rw/2+dp(3),cy-rh/2-dp(3),
+                cx+rw/2+dp(3),cy+rh/2-dp(3)),dp(2),dp(2),paint);
+            canvas.drawRoundRect(new RectF(cx-rw/2-dp(3),cy-rh/2+dp(3),
+                cx+rw/2-dp(3),cy+rh/2+dp(3)),dp(2),dp(2),paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
+    }
+
+    class ResizeHandle extends View{
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        ResizeHandle(){super(MainActivity.this);setBackgroundColor(Color.TRANSPARENT);}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            paint.setColor(darkMode?Color.rgb(220,225,235):Color.rgb(105,95,82));
+            paint.setStrokeWidth(dp(2));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            float right=getWidth()-dp(9), bottom=getHeight()-dp(9);
+            for(int i=0;i<3;i++){
+                float off=dp(i*5);
+                canvas.drawLine(right-off,bottom,right,bottom-off,paint);
+            }
+        }
+    }
+
     class SwitchBar extends View{
 
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1289,7 +1433,7 @@ public class MainActivity extends Activity {
             float h=getHeight();
             float half=w/2;
 
-            p.setColor(Color.rgb(239,230,215));
+            p.setColor(darkMode?Color.rgb(8,8,10):Color.rgb(239,230,215));
             c.drawRoundRect(new RectF(0,0,w,h),h/2,h/2,p);
 
             // نور لمسی پشت سطح انتخاب‌شده رسم می‌شود تا روی نوشته‌ها و سطح آن نیفتد.
@@ -1311,13 +1455,15 @@ public class MainActivity extends Activity {
                 c.restore();
             }
 
-            p.setColor(Color.rgb(255,225,190));
-            c.drawRoundRect(
-                new RectF(pos*half+dp(4),dp(4),
-                    (pos+1)*half-dp(4),h-dp(4)),
-                h/2,h/2,p);
+            if(!darkMode){
+                p.setColor(Color.rgb(255,225,190));
+                c.drawRoundRect(
+                    new RectF(pos*half+dp(4),dp(4),
+                        (pos+1)*half-dp(4),h-dp(4)),
+                    h/2,h/2,p);
+            }
 
-            p.setColor(DARK);
+            p.setColor(darkMode?Color.WHITE:DARK);
             p.setTextAlign(Paint.Align.CENTER);
             p.setTextSize(dp(14));
             c.drawText("Calculator",half/2,h*.79f,p);
