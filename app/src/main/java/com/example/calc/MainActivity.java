@@ -257,9 +257,136 @@ public class MainActivity extends Activity {
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         String down="";
 
+        // افکت نور چرخشی فقط هنگام نگه‌داشتن دکمه
+        float glowAngle=0f;
+        ValueAnimator glowAnimator;
+        RectF glowRect=null;
+
         Keypad(){
             super(MainActivity.this);
             setLayerType(LAYER_TYPE_SOFTWARE,null);
+        }
+
+        void startGlow(String key){
+
+            stopGlow();
+
+            down=key;
+            glowRect=null;
+
+            glowAnimator=ValueAnimator.ofFloat(0f,360f);
+            glowAnimator.setDuration(1250);
+            glowAnimator.setRepeatCount(ValueAnimator.INFINITE);
+            glowAnimator.setInterpolator(new LinearInterpolator());
+
+            glowAnimator.addUpdateListener(a->{
+                glowAngle=(float)a.getAnimatedValue();
+                invalidate();
+            });
+
+            glowAnimator.start();
+            invalidate();
+        }
+
+        void stopGlow(){
+
+            if(glowAnimator!=null){
+                glowAnimator.cancel();
+                glowAnimator=null;
+            }
+
+            down="";
+            glowRect=null;
+            invalidate();
+        }
+
+        void drawRotatingGlow(Canvas c){
+
+            if(down.isEmpty())
+                return;
+
+            RectF a=null;
+
+            for(int r=0;r<5;r++){
+                for(int j=0;j<keys[r].length;j++){
+                    if(keys[r][j].equals(down)){
+                        a=rect(r,j);
+                        break;
+                    }
+                }
+                if(a!=null)break;
+            }
+
+            if(a==null)
+                return;
+
+            boolean equals=down.equals("=");
+
+            int white=Color.argb(0,255,255,255);
+            int whiteGlow=Color.argb(210,255,255,255);
+            int orangeGlow=Color.argb(185,255,120,20);
+
+            int[] colors;
+
+            if(equals){
+                colors=new int[]{
+                    white,whiteGlow,white,whiteGlow,white,whiteGlow,white
+                };
+            }else{
+                colors=new int[]{
+                    white,orangeGlow,whiteGlow,white,
+                    orangeGlow,whiteGlow,white
+                };
+            }
+
+            float[] positions=new float[]{
+                0f,.18f,.30f,.48f,.66f,.82f,1f
+            };
+
+            c.save();
+
+            Path clip=new Path();
+            clip.addRoundRect(
+                a,a.height()/2f,a.height()/2f,
+                Path.Direction.CW
+            );
+            c.clipPath(clip);
+
+            p.reset();
+            p.setAntiAlias(true);
+            p.setStyle(Paint.Style.FILL);
+
+            SweepGradient sweep=new SweepGradient(
+                a.centerX(),a.centerY(),colors,positions
+            );
+
+            Matrix matrix=new Matrix();
+            matrix.setRotate(glowAngle,a.centerX(),a.centerY());
+            sweep.setLocalMatrix(matrix);
+
+            p.setShader(sweep);
+            c.drawRoundRect(
+                a,a.height()/2f,a.height()/2f,p
+            );
+
+            // هاله ظریف در لبه داخلی دکمه؛ بدون تغییر رنگ پایه
+            p.setShader(null);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(dp(1.5f));
+            p.setColor(equals?
+                Color.argb(175,255,255,255):
+                Color.argb(125,255,145,65)
+            );
+
+            c.drawRoundRect(
+                new RectF(
+                    a.left+dp(1),a.top+dp(1),
+                    a.right-dp(1),a.bottom-dp(1)
+                ),
+                a.height()/2f,a.height()/2f,p
+            );
+
+            c.restore();
         }
 
         float weight(String s){
@@ -342,6 +469,10 @@ public class MainActivity extends Activity {
             c.drawRoundRect(board,dp(24),dp(24),p);
 
             for(int pass=0;pass<5;pass++){
+
+                // نور روی سطح دکمه و زیر نوشته رسم می‌شود
+                if(pass==4)
+                    drawRotatingGlow(c);
 
                 for(int r=0;r<5;r++){
 
@@ -441,23 +572,31 @@ public class MainActivity extends Activity {
 
         public boolean onTouchEvent(MotionEvent e){
 
-            if(e.getActionMasked()==0){
-                down=hit(e.getX(),e.getY());
+            if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
+
+                String key=hit(e.getX(),e.getY());
+
+                if(!key.isEmpty())
+                    startGlow(key);
+
                 return true;
             }
 
-            if(e.getActionMasked()==1){
+            if(e.getActionMasked()==MotionEvent.ACTION_UP){
 
-                String s=hit(e.getX(),e.getY());
+                String key=hit(e.getX(),e.getY());
 
-                if(!s.isEmpty()&&s.equals(down))
-                    press(s);
+                if(!key.isEmpty()&&key.equals(down))
+                    press(key);
 
-                down="";
+                stopGlow();
+                return true;
             }
 
-            if(e.getActionMasked()==3)
-                down="";
+            if(e.getActionMasked()==MotionEvent.ACTION_CANCEL){
+                stopGlow();
+                return true;
+            }
 
             return true;
         }
