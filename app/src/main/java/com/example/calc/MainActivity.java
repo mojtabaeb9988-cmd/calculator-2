@@ -255,162 +255,161 @@ public class MainActivity extends Activity {
     class Keypad extends View{
 
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint glowPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
         String down="";
 
-        // افکت نور چرخشی فقط هنگام نگه‌داشتن دکمه
-        float glowAngle=0f;
-        ValueAnimator glowAnimator;
-        RectF glowRect=null;
+        // مرکز هاله دقیقاً روی محل تماس انگشت قرار می‌گیرد
+        float touchX=0f, touchY=0f;
+        String activeKey="";
+        boolean touching=false;
 
         Keypad(){
             super(MainActivity.this);
             setLayerType(LAYER_TYPE_SOFTWARE,null);
         }
 
-        void startGlow(String key){
+        void beginTouchGlow(String key,float x,float y){
 
-            stopGlow();
-
-            down=key;
-            glowRect=null;
-
-            glowAnimator=ValueAnimator.ofFloat(0f,360f);
-            glowAnimator.setDuration(1250);
-            glowAnimator.setRepeatCount(ValueAnimator.INFINITE);
-            glowAnimator.setInterpolator(new LinearInterpolator());
-
-            glowAnimator.addUpdateListener(a->{
-                glowAngle=(float)a.getAnimatedValue();
-                invalidate();
-            });
-
-            glowAnimator.start();
-            invalidate();
+            touching=true;
+            moveTouchGlow(key,x,y);
         }
 
-        void stopGlow(){
+        // نور همراه مختصات واقعی انگشت حرکت می‌کند؛ اگر انگشت در فاصله‌ی
+        // دو کلید باشد، مرکز نور به نزدیک‌ترین نقطه‌ی داخل همان کلید می‌چسبد.
+        void moveTouchGlow(String key,float x,float y){
 
-            if(glowAnimator!=null){
-                glowAnimator.cancel();
-                glowAnimator=null;
-            }
-
-            down="";
-            glowRect=null;
-            invalidate();
-        }
-
-        void drawRotatingGlow(Canvas c){
-
-            if(down.isEmpty())
+            if(!touching || key==null || key.isEmpty())
                 return;
 
-            RectF a=null;
+            activeKey=key;
+
+            RectF a=findKeyRect(key);
+
+            float inset=Math.min(dp(3),a.width()*.08f);
+
+            touchX=Math.max(a.left+inset,Math.min(x,a.right-inset));
+            touchY=Math.max(a.top+inset,Math.min(y,a.bottom-inset));
+
+            invalidate();
+        }
+
+        RectF findKeyRect(String key){
+
+            for(int r=0;r<5;r++)
+                for(int j=0;j<keys[r].length;j++)
+                    if(keys[r][j].equals(key))
+                        return rect(r,j);
+
+            return new RectF();
+        }
+
+        void endTouchGlow(){
+
+            touching=false;
+            activeKey="";
+            invalidate();
+        }
+
+        // اگر انگشت در فاصله‌ی بین دو دکمه حرکت کند، نزدیک‌ترین دکمه را دنبال می‌کنیم
+        String nearestKey(float x,float y){
+
+            String exact=hit(x,y);
+            if(!exact.isEmpty())
+                return exact;
+
+            float best=Float.MAX_VALUE;
+            String nearest="";
 
             for(int r=0;r<5;r++){
                 for(int j=0;j<keys[r].length;j++){
-                    if(keys[r][j].equals(down)){
-                        a=rect(r,j);
-                        break;
+
+                    RectF a=rect(r,j);
+
+                    float cx=Math.max(a.left,Math.min(x,a.right));
+                    float cy=Math.max(a.top,Math.min(y,a.bottom));
+
+                    float dx=x-cx;
+                    float dy=y-cy;
+                    float distance=dx*dx+dy*dy;
+
+                    if(distance<best){
+                        best=distance;
+                        nearest=keys[r][j];
                     }
                 }
-                if(a!=null)break;
             }
 
-            if(a==null)
-                return;
+            // فقط داخل محدوده صفحه‌کلید نور را به نزدیک‌ترین دکمه وصل می‌کنیم
+            if(x<dp(5)||x>getWidth()-dp(5)||
+               y<dp(2)||y>getHeight()-dp(2))
+                return "";
 
-            boolean equals=down.equals("=");
-
-            // فقط یک نوار نورانی باریک روی لبه دکمه می‌چرخد؛
-            // سطح اصلی دکمه کاملاً دست‌نخورده می‌ماند.
-            int transparent=Color.argb(0,255,255,255);
-            int soft=equals
-                ? Color.argb(45,255,255,255)
-                : Color.argb(35,255,145,65);
-            int bright=equals
-                ? Color.argb(245,255,255,255)
-                : Color.argb(235,255,135,45);
-
-            int[] colors={
-                transparent,soft,bright,soft,transparent,
-                transparent,transparent
-            };
-
-            float[] positions={
-                0f,.36f,.44f,.52f,.60f,.80f,1f
-            };
-
-            c.save();
-
-            p.reset();
-            p.setAntiAlias(true);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(dp(4f));
-            p.setStrokeCap(Paint.Cap.ROUND);
-
-            SweepGradient sweep=new SweepGradient(
-                a.centerX(),a.centerY(),colors,positions
-            );
-
-            Matrix matrix=new Matrix();
-            matrix.setRotate(glowAngle,a.centerX(),a.centerY());
-            sweep.setLocalMatrix(matrix);
-
-            p.setShader(sweep);
-
-            RectF edge=new RectF(
-                a.left+dp(2),a.top+dp(2),
-                a.right-dp(2),a.bottom-dp(2)
-            );
-
-            c.drawRoundRect(
-                edge,edge.height()/2f,edge.height()/2f,p
-            );
-
-            // هاله خیلی ملایم فقط زیر همان نوار نورانی
-            p.setStrokeWidth(dp(7f));
-            p.setColor(equals
-                ? Color.argb(28,255,255,255)
-                : Color.argb(22,255,135,45)
-            );
-            p.setShader(null);
-
-            c.drawRoundRect(
-                edge,edge.height()/2f,edge.height()/2f,p
-            );
-
-            c.restore();
+            return nearest;
         }
 
-        void finishGlow(){
+        void drawTouchGlow(Canvas c,RectF keyRect,String key){
 
-            if(glowAnimator!=null){
-                glowAnimator.cancel();
-                glowAnimator=null;
-            }
+            if(!touching || !key.equals(activeKey))
+                return;
 
-            final float from=glowAngle;
-            ValueAnimator finish=ValueAnimator.ofFloat(from,from+360f);
-            finish.setDuration(600);
-            finish.setInterpolator(new LinearInterpolator());
+            boolean equals=key.equals("=");
 
-            finish.addUpdateListener(a->{
-                glowAngle=(float)a.getAnimatedValue();
-                invalidate();
-            });
+            int haloCenter=equals
+                ? Color.argb(25,255,255,255)
+                : Color.argb(24,255,145,65);
 
-            finish.addListener(new AnimatorListenerAdapter(){
-                @Override
-                public void onAnimationEnd(Animator animation){
-                    down="";
-                    glowAngle=0f;
-                    invalidate();
-                }
-            });
+            int haloEdge=Color.argb(0,255,145,65);
 
-            glowAnimator=finish;
-            finish.start();
+            int glowCenter=equals
+                ? Color.argb(78,255,255,255)
+                : Color.argb(68,255,151,78);
+
+            int glowMiddle=equals
+                ? Color.argb(34,255,255,255)
+                : Color.argb(30,255,170,105);
+
+            int clear=Color.argb(0,255,150,80);
+
+            float size=Math.max(keyRect.width(),keyRect.height());
+            float haloRadius=size*.88f;
+            float glowRadius=size*.72f;
+
+            // پخش بسیار لطیف نور اطراف کلید؛ بدون خط دور یا حلقه
+            glowPaint.reset();
+            glowPaint.setAntiAlias(true);
+            glowPaint.setDither(true);
+            glowPaint.setStyle(Paint.Style.FILL);
+            glowPaint.setShader(new RadialGradient(
+                touchX,touchY,haloRadius,
+                new int[]{haloCenter,haloEdge},
+                new float[]{0f,1f},
+                Shader.TileMode.CLAMP
+            ));
+            c.drawCircle(touchX,touchY,haloRadius,glowPaint);
+
+            // هاله‌ی اصلی روی سطح همان دکمه می‌ماند و شکل دکمه را عوض نمی‌کند
+            c.save();
+
+            Path clip=new Path();
+            clip.addRoundRect(
+                keyRect,
+                keyRect.height()/2f,
+                keyRect.height()/2f,
+                Path.Direction.CW
+            );
+            c.clipPath(clip);
+
+            glowPaint.setShader(new RadialGradient(
+                touchX,touchY,glowRadius,
+                new int[]{glowCenter,glowMiddle,clear},
+                new float[]{0f,.48f,1f},
+                Shader.TileMode.CLAMP
+            ));
+
+            c.drawCircle(touchX,touchY,glowRadius,glowPaint);
+
+            glowPaint.setShader(null);
+            c.restore();
         }
 
         float weight(String s){
@@ -494,10 +493,6 @@ public class MainActivity extends Activity {
 
             for(int pass=0;pass<5;pass++){
 
-                // نور روی سطح دکمه و زیر نوشته رسم می‌شود
-                if(pass==4)
-                    drawRotatingGlow(c);
-
                 for(int r=0;r<5;r++){
 
                     for(int j=0;j<keys[r].length;j++){
@@ -543,6 +538,10 @@ public class MainActivity extends Activity {
 
                         }else{
 
+                            drawTouchGlow(c,a,s);
+
+                            p.setShader(null);
+                            p.clearShadowLayer();
                             p.setTextAlign(Paint.Align.CENTER);
                             p.setTypeface(
                                 Typeface.create("sans-serif-medium",0)
@@ -596,34 +595,49 @@ public class MainActivity extends Activity {
 
         public boolean onTouchEvent(MotionEvent e){
 
-            if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
+            int action=e.getActionMasked();
+            float x=e.getX();
+            float y=e.getY();
 
-                String key=hit(e.getX(),e.getY());
+            if(action==MotionEvent.ACTION_DOWN){
+
+                String key=hit(x,y);
 
                 if(!key.isEmpty())
-                    startGlow(key);
+                    beginTouchGlow(key,x,y);
 
                 return true;
             }
 
-            if(e.getActionMasked()==MotionEvent.ACTION_UP){
+            if(action==MotionEvent.ACTION_MOVE){
 
-                String key=hit(e.getX(),e.getY());
+                if(touching){
+                    String key=nearestKey(x,y);
 
-                if(!key.isEmpty()&&key.equals(down))
+                    if(!key.isEmpty()){
+                        moveTouchGlow(key,x,y);
+                    }else{
+                        activeKey="";
+                        invalidate();
+                    }
+                }
+
+                return true;
+            }
+
+            if(action==MotionEvent.ACTION_UP){
+
+                String key=hit(x,y);
+
+                if(touching&&!key.isEmpty())
                     press(key);
 
-                // بعد از رها کردن هم نور یک دور کامل می‌چرخد.
-                if(!down.isEmpty())
-                    finishGlow();
-                else
-                    stopGlow();
-
+                endTouchGlow();
                 return true;
             }
 
-            if(e.getActionMasked()==MotionEvent.ACTION_CANCEL){
-                stopGlow();
+            if(action==MotionEvent.ACTION_CANCEL){
+                endTouchGlow();
                 return true;
             }
 
