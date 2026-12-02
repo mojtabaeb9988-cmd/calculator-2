@@ -125,7 +125,13 @@ public class MainActivity extends Activity {
         originalBarLp.setMargins(dp(18),dp(4),dp(18),dp(10));
         root.addView(bar,originalBarLp);
 
-        showPremiumIntro(root);
+        // صفحه معرفی فقط هنگام ورود اولیه نمایش داده می‌شود؛ با recreate دوباره اجرا نمی‌شود.
+        if(b==null){
+            showPremiumIntro(root);
+        }else{
+            setContentView(root);
+            applySystemBarTheme();
+        }
     }
 
     void applySystemBarTheme(){
@@ -144,6 +150,30 @@ public class MainActivity extends Activity {
         }
     }
 
+    LinearLayout makeBrandWord(String word,boolean orangeFirst){
+        LinearLayout line=new LinearLayout(this);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER);
+        Typeface face=Typeface.create("sans-serif-black",Typeface.NORMAL);
+        for(int i=0;i<word.length();i++){
+            TextView letter=new TextView(this);
+            letter.setText(String.valueOf(word.charAt(i)));
+            letter.setTextColor(orangeFirst && i==0 ? Color.rgb(255,145,0) : Color.rgb(12,16,20));
+            letter.setTextSize(43);
+            letter.setTypeface(face);
+            letter.setIncludeFontPadding(false);
+            letter.setGravity(Gravity.CENTER);
+            line.addView(letter,new LinearLayout.LayoutParams(-2,-2));
+            letter.setCameraDistance(dp(1200));
+            final long delay=i*55L;
+            letter.setRotationY(-85f);
+            letter.setAlpha(0f);
+            letter.postDelayed(()->letter.animate().alpha(1f).rotationY(0f)
+                .setDuration(620).setInterpolator(new DecelerateInterpolator(1.6f)).start(),delay+120);
+        }
+        return line;
+    }
+
     void showPremiumIntro(View appRoot){
         getWindow().setStatusBarColor(Color.WHITE);
         getWindow().setNavigationBarColor(Color.WHITE);
@@ -156,26 +186,21 @@ public class MainActivity extends Activity {
         FrameLayout splash=new FrameLayout(this);
         splash.setBackgroundColor(Color.WHITE);
 
-        TextView brand=new TextView(this);
-        brand.setText("Premium Calculator");
-        brand.setTextColor(Color.rgb(20,20,20));
-        brand.setTextSize(29);
-        brand.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-        brand.setLetterSpacing(.045f);
-        brand.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams brandLp=new FrameLayout.LayoutParams(
-            -2,-2,Gravity.CENTER);
-        splash.addView(brand,brandLp);
+        LinearLayout logo=new LinearLayout(this);
+        logo.setOrientation(LinearLayout.VERTICAL);
+        logo.setGravity(Gravity.CENTER);
+        logo.addView(makeBrandWord("Premium",false));
+        LinearLayout second=makeBrandWord("Calculator",true);
+        LinearLayout.LayoutParams secondLp=new LinearLayout.LayoutParams(-2,-2);
+        secondLp.topMargin=-dp(3);
+        logo.addView(second,secondLp);
+        FrameLayout.LayoutParams logoLp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER);
+        splash.addView(logo,logoLp);
 
-        brand.setAlpha(0f);
-        brand.setScaleX(.78f);
-        brand.setScaleY(.78f);
-        brand.animate().alpha(1f).scaleX(1.04f).scaleY(1.04f)
-            .setStartDelay(120).setDuration(850)
-            .setInterpolator(new DecelerateInterpolator()).withEndAction(()->
-                brand.animate().scaleX(1f).scaleY(1f).setDuration(380)
-                    .setInterpolator(new DecelerateInterpolator()).start()
-            ).start();
+        logo.setScaleX(.94f);
+        logo.setScaleY(.94f);
+        logo.animate().scaleX(1f).scaleY(1f).setStartDelay(100)
+            .setDuration(850).setInterpolator(new DecelerateInterpolator()).start();
 
         setContentView(splash);
         new Handler(Looper.getMainLooper()).postDelayed(()->{
@@ -422,7 +447,9 @@ public class MainActivity extends Activity {
         int height=Math.max(dp(420),(int)(screenH*.54f));
         height=Math.min(height,screenH-dp(70));
         floatingParams=new WindowManager.LayoutParams(width,height,type,
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN |
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT);
         floatingParams.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;
         floatingParams.x=0;
         floatingParams.y=Math.max(dp(35),(screenH-height)/2);
@@ -1455,21 +1482,22 @@ public class MainActivity extends Activity {
                 c.restore();
             }
 
-            if(!darkMode){
-                p.setColor(Color.rgb(255,225,190));
-                c.drawRoundRect(
-                    new RectF(pos*half+dp(4),dp(4),
-                        (pos+1)*half-dp(4),h-dp(4)),
-                    h/2,h/2,p);
-            }
+            p.setColor(darkMode?Color.rgb(66,49,38):Color.rgb(255,225,190));
+            c.drawRoundRect(
+                new RectF(pos*half+dp(4),dp(4),
+                    (pos+1)*half-dp(4),h-dp(4)),
+                h/2,h/2,p);
 
-            p.setColor(darkMode?Color.WHITE:DARK);
             p.setTextAlign(Paint.Align.CENTER);
             p.setTextSize(dp(14));
+            p.setColor(pos<.5f ? (darkMode?Color.WHITE:DARK) : (darkMode?Color.rgb(145,153,166):Color.rgb(125,120,112)));
             c.drawText("Calculator",half/2,h*.79f,p);
+            p.setColor(pos>=.5f ? (darkMode?Color.WHITE:DARK) : (darkMode?Color.rgb(145,153,166):Color.rgb(125,120,112)));
             c.drawText("AI",half*1.5f,h*.79f,p);
             p.setTextSize(dp(19));
+            p.setColor(pos<.5f ? (darkMode?Color.WHITE:DARK) : (darkMode?Color.rgb(145,153,166):Color.rgb(125,120,112)));
             c.drawText("▦",half/2,h*.40f,p);
+            p.setColor(pos>=.5f ? (darkMode?Color.WHITE:DARK) : (darkMode?Color.rgb(145,153,166):Color.rgb(125,120,112)));
             c.drawText("✦",half*1.5f,h*.40f,p);
         }
 
@@ -2699,8 +2727,9 @@ public class MainActivity extends Activity {
 
             GradientDrawable bg=new GradientDrawable();
 
-            bg.setColor(Color.rgb(245,238,226));
+            bg.setColor(darkMode?Color.rgb(48,55,68):Color.rgb(245,238,226));
             bg.setCornerRadius(dp(16));
+            bg.setStroke(dp(1),darkMode?Color.rgb(75,84,101):Color.rgb(232,218,198));
 
             t.setBackground(bg);
 
@@ -2874,19 +2903,20 @@ public class MainActivity extends Activity {
                 float x=getWidth()/2f;
                 float y=getHeight()/2f;
 
-                q.setColor(
-                    erase==isEraser?
-                    Color.rgb(255,225,190):
-                    Color.rgb(245,238,226)
-                );
+                q.setColor(erase==isEraser?
+                    (darkMode?Color.rgb(91,61,39):Color.rgb(255,225,190)):
+                    (darkMode?Color.rgb(48,55,68):Color.rgb(245,238,226)));
 
                 c.drawRoundRect(
-                    new RectF(
-                        x-dp(28),y-dp(25),
-                        x+dp(28),y+dp(25)
-                    ),
-                    dp(16),dp(16),q
-                );
+                    new RectF(x-dp(28),y-dp(25),x+dp(28),y+dp(25)),
+                    dp(16),dp(16),q);
+                q.setStyle(Paint.Style.STROKE);
+                q.setStrokeWidth(dp(1));
+                q.setColor(darkMode?Color.rgb(82,92,110):Color.rgb(232,218,198));
+                c.drawRoundRect(
+                    new RectF(x-dp(28),y-dp(25),x+dp(28),y+dp(25)),
+                    dp(16),dp(16),q);
+                q.setStyle(Paint.Style.FILL);
 
                 if(isEraser){
 
