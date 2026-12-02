@@ -4,6 +4,8 @@ import android.app.*;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Build;
+import android.util.Rational;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.view.*;
@@ -109,6 +111,17 @@ public class MainActivity extends Activity {
             new LinearLayout.LayoutParams(0,1,1)
         );
 
+        MinimizeView minimize=new MinimizeView();
+        minimize.setOnClickListener(v->minimizeCalculator());
+        minimize.setContentDescription("کوچک کردن ماشین حساب");
+        toolbar.addView(minimize,
+            new LinearLayout.LayoutParams(dp(52),dp(48)));
+
+        toolbar.addView(
+            new Space(this),
+            new LinearLayout.LayoutParams(0,1,1)
+        );
+
         toolbar.addView(s,new LinearLayout.LayoutParams(dp(52),dp(48)));
 
         upper.addView(toolbar);
@@ -144,11 +157,66 @@ public class MainActivity extends Activity {
         );
 
         box.addView(upper,new LinearLayout.LayoutParams(-1,0,34));
-        box.addView(new Keypad(),new LinearLayout.LayoutParams(-1,0,57));
-        box.addView(new Signature(),new LinearLayout.LayoutParams(-1,0,5));
+
+        Keypad keypad=new Keypad();
+        keypad.setTranslationY(dp(6));
+        box.addView(keypad,new LinearLayout.LayoutParams(-1,0,57));
+
+        Signature signature=new Signature();
+        signature.setTranslationY(dp(6));
+        box.addView(signature,new LinearLayout.LayoutParams(-1,0,5));
+
         box.addView(new Space(this),new LinearLayout.LayoutParams(-1,0,4));
 
         return box;
+    }
+
+    void minimizeCalculator(){
+
+        if(Build.VERSION.SDK_INT>=26){
+            try{
+                PictureInPictureParams params=
+                    new PictureInPictureParams.Builder()
+                        .setAspectRatio(new Rational(9,16))
+                        .build();
+                enterPictureInPictureMode(params);
+            }catch(Exception ignored){}
+        }
+    }
+
+    class MinimizeView extends View{
+
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        MinimizeView(){
+            super(MainActivity.this);
+        }
+
+        protected void onDraw(Canvas c){
+
+            float x=getWidth()/2f;
+            float y=getHeight()/2f;
+            float w=dp(19),h=dp(15);
+
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(dp(1.8f));
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setColor(DARK);
+
+            c.drawRoundRect(
+                new RectF(x-w/2,y-h/2,x+w/2,y+h/2),
+                dp(3),dp(3),p
+            );
+
+            c.drawLine(x+dp(1),y-dp(1),x+dp(7),y-dp(7),p);
+            c.drawLine(x+dp(3),y-dp(7),x+dp(7),y-dp(7),p);
+            c.drawLine(x+dp(7),y-dp(7),x+dp(7),y-dp(3),p);
+
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(ORANGE);
+            c.drawCircle(x+dp(10),y+dp(9),dp(2),p);
+        }
     }
 
     class Signature extends View{
@@ -270,6 +338,7 @@ public class MainActivity extends Activity {
 
         void beginTouchGlow(String key,float x,float y){
 
+            down=key;
             activeKey=key;
             touchX=x;
             touchY=y;
@@ -277,21 +346,22 @@ public class MainActivity extends Activity {
             invalidate();
         }
 
-        // حرکت بدون تأخیر مصنوعی؛ مختصات نور در هر فریم از خود انگشت می‌آید
-        void moveTouchGlow(String key,float x,float y){
+        // کلید اولیه تا لحظه برداشتن انگشت قفل می‌ماند؛ فقط نور حرکت می‌کند.
+        void moveTouchGlow(float x,float y){
 
             if(!touching)
                 return;
 
-            activeKey=key;
             touchX=x;
             touchY=y;
+            activeKey=down;
             invalidate();
         }
 
         void endTouchGlow(){
 
             touching=false;
+            down="";
             activeKey="";
             invalidate();
         }
@@ -333,58 +403,72 @@ public class MainActivity extends Activity {
             return nearest;
         }
 
+        // هاله‌ی کوچک روی خود دکمه؛ این افکت قبلی حفظ شده است.
         void drawTouchGlow(Canvas c,RectF keyRect,String key){
 
             if(!touching||activeKey.isEmpty()||!activeKey.equals(key))
                 return;
 
-            boolean equals=key.equals("=");
-
-            // نور مرکزی ملایم با پخش تدریجی؛ بدون حلقه و بدون تغییر رنگ سطح دکمه
+            boolean equals=down.equals("=");
             int centerColor=equals
                 ? Color.argb(112,255,255,255)
                 : Color.argb(118,255,145,65);
-
             int middleColor=equals
                 ? Color.argb(58,255,255,255)
                 : Color.argb(58,255,160,85);
-
             int edgeColor=Color.argb(0,255,145,65);
 
             float radius=Math.max(keyRect.width(),keyRect.height())*1.08f;
+            float glowX=Math.max(keyRect.left,Math.min(touchX,keyRect.right));
+            float glowY=Math.max(keyRect.top,Math.min(touchY,keyRect.bottom));
 
             c.save();
-
             Path clip=new Path();
-            clip.addRoundRect(
-                keyRect,
-                keyRect.height()/2f,
-                keyRect.height()/2f,
-                Path.Direction.CW
-            );
+            clip.addRoundRect(keyRect,keyRect.height()/2f,
+                keyRect.height()/2f,Path.Direction.CW);
             c.clipPath(clip);
 
             glowPaint.reset();
             glowPaint.setAntiAlias(true);
             glowPaint.setDither(true);
-            glowPaint.setStyle(Paint.Style.FILL);
-            // اگر انگشت در فاصله‌ی بین دو دکمه باشد، مرکز نور روی لبه‌ی نزدیک
-            // دکمه قرار می‌گیرد؛ وقتی وارد دکمه شد، دقیقاً زیر انگشت می‌آید.
-            float glowX=Math.max(keyRect.left,
-                Math.min(touchX,keyRect.right));
-            float glowY=Math.max(keyRect.top,
-                Math.min(touchY,keyRect.bottom));
-
             glowPaint.setShader(new RadialGradient(
                 glowX,glowY,radius,
                 new int[]{centerColor,middleColor,edgeColor},
-                new float[]{0f,.52f,1f},
-                Shader.TileMode.CLAMP
-            ));
-
+                new float[]{0f,.52f,1f},Shader.TileMode.CLAMP));
             c.drawCircle(glowX,glowY,radius,glowPaint);
             glowPaint.setShader(null);
+            c.restore();
+        }
 
+        // نور پخش‌شونده‌ی بزرگ زیر انگشت، آزادانه روی کل صفحه‌کلید حرکت می‌کند.
+        void drawFingerGlow(Canvas c,RectF board){
+
+            if(!touching||down.isEmpty())
+                return;
+
+            boolean equals=down.equals("=");
+            int center=equals
+                ? Color.argb(150,255,255,255)
+                : Color.argb(158,255,132,45);
+            int mid=equals
+                ? Color.argb(78,255,255,255)
+                : Color.argb(88,255,155,75);
+            int edge=Color.argb(0,255,135,45);
+
+            c.save();
+            Path clip=new Path();
+            clip.addRoundRect(board,dp(24),dp(24),Path.Direction.CW);
+            c.clipPath(clip);
+
+            glowPaint.reset();
+            glowPaint.setAntiAlias(true);
+            glowPaint.setDither(true);
+            glowPaint.setShader(new RadialGradient(
+                touchX,touchY,dp(112),
+                new int[]{center,mid,edge},
+                new float[]{0f,.48f,1f},Shader.TileMode.CLAMP));
+            c.drawCircle(touchX,touchY,dp(112),glowPaint);
+            glowPaint.setShader(null);
             c.restore();
         }
 
@@ -468,6 +552,9 @@ public class MainActivity extends Activity {
             c.drawRoundRect(board,dp(24),dp(24),p);
 
             for(int pass=0;pass<5;pass++){
+
+                if(pass==4)
+                    drawFingerGlow(c,board);
 
                 for(int r=0;r<5;r++){
 
@@ -576,40 +663,21 @@ public class MainActivity extends Activity {
             float y=e.getY();
 
             if(action==MotionEvent.ACTION_DOWN){
-
                 String key=hit(x,y);
-
                 if(!key.isEmpty())
                     beginTouchGlow(key,x,y);
-
                 return true;
             }
 
             if(action==MotionEvent.ACTION_MOVE){
-
-                if(touching){
-                    String key=nearestKey(x,y);
-
-                    if(!key.isEmpty())
-                        moveTouchGlow(key,x,y);
-                    else{
-                        activeKey="";
-                        touchX=x;
-                        touchY=y;
-                        invalidate();
-                    }
-                }
-
+                if(touching)
+                    moveTouchGlow(x,y);
                 return true;
             }
 
             if(action==MotionEvent.ACTION_UP){
-
-                String key=hit(x,y);
-
-                if(touching&&!key.isEmpty())
-                    press(key);
-
+                if(touching&&!down.isEmpty())
+                    press(down);
                 endTouchGlow();
                 return true;
             }
@@ -621,6 +689,7 @@ public class MainActivity extends Activity {
 
             return true;
         }
+
     }
 
     void update(){
@@ -947,13 +1016,17 @@ public class MainActivity extends Activity {
     class SwitchBar extends View{
 
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint glowPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
 
         float pos=0;
-
+        float touchX=0,touchY=0;
+        int downSegment=-1;
+        boolean touching=false;
         ValueAnimator anim;
 
         SwitchBar(){
             super(MainActivity.this);
+            setLayerType(LAYER_TYPE_SOFTWARE,null);
         }
 
         void animateTo(boolean next){
@@ -963,13 +1036,10 @@ public class MainActivity extends Activity {
 
             anim=ValueAnimator.ofFloat(pos,next?1:0);
             anim.setDuration(220);
-
             anim.addUpdateListener(a->{
-
                 pos=(float)a.getAnimatedValue();
                 invalidate();
             });
-
             anim.start();
         }
 
@@ -980,40 +1050,81 @@ public class MainActivity extends Activity {
             float half=w/2;
 
             p.setColor(Color.rgb(239,230,215));
-
-            c.drawRoundRect(
-                new RectF(0,0,w,h),h/2,h/2,p
-            );
+            c.drawRoundRect(new RectF(0,0,w,h),h/2,h/2,p);
 
             p.setColor(Color.rgb(255,225,190));
-
             c.drawRoundRect(
-                new RectF(
-                    pos*half+dp(4),
-                    dp(4),
-                    (pos+1)*half-dp(4),
-                    h-dp(4)
-                ),
-                h/2,h/2,p
-            );
+                new RectF(pos*half+dp(4),dp(4),
+                    (pos+1)*half-dp(4),h-dp(4)),
+                h/2,h/2,p);
+
+            // افکت لمسی جدا از انیمیشن انتخاب فعلی؛ روی هر دو گزینه کار می‌کند.
+            if(touching){
+                c.save();
+                Path clip=new Path();
+                clip.addRoundRect(new RectF(0,0,w,h),h/2,h/2,Path.Direction.CW);
+                c.clipPath(clip);
+                glowPaint.reset();
+                glowPaint.setAntiAlias(true);
+                glowPaint.setDither(true);
+                glowPaint.setShader(new RadialGradient(
+                    touchX,touchY,dp(88),
+                    new int[]{Color.argb(145,255,135,55),
+                        Color.argb(75,255,155,85),Color.argb(0,255,145,65)},
+                    new float[]{0f,.5f,1f},Shader.TileMode.CLAMP));
+                c.drawCircle(touchX,touchY,dp(88),glowPaint);
+                glowPaint.setShader(null);
+                c.restore();
+            }
 
             p.setColor(DARK);
             p.setTextAlign(Paint.Align.CENTER);
             p.setTextSize(dp(14));
-
             c.drawText("Calculator",half/2,h*.79f,p);
             c.drawText("AI",half*1.5f,h*.79f,p);
-
             p.setTextSize(dp(19));
-
             c.drawText("▦",half/2,h*.40f,p);
             c.drawText("✦",half*1.5f,h*.40f,p);
         }
 
         public boolean onTouchEvent(MotionEvent e){
 
-            if(e.getActionMasked()==1)
-                switchPage(e.getX()>getWidth()/2f);
+            int action=e.getActionMasked();
+            float x=e.getX(),y=e.getY();
+
+            if(action==MotionEvent.ACTION_DOWN){
+                downSegment=x>getWidth()/2f?1:0;
+                touching=true;
+                touchX=x;
+                touchY=y;
+                invalidate();
+                return true;
+            }
+
+            if(action==MotionEvent.ACTION_MOVE){
+                if(touching){
+                    touchX=x;
+                    touchY=y;
+                    invalidate();
+                }
+                return true;
+            }
+
+            if(action==MotionEvent.ACTION_UP){
+                if(touching&&downSegment>=0)
+                    switchPage(downSegment==1);
+                touching=false;
+                downSegment=-1;
+                invalidate();
+                return true;
+            }
+
+            if(action==MotionEvent.ACTION_CANCEL){
+                touching=false;
+                downSegment=-1;
+                invalidate();
+                return true;
+            }
 
             return true;
         }
