@@ -1,6 +1,7 @@
 package com.example.calc;
 
 import android.app.*;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -29,12 +30,33 @@ import com.google.mlkit.vision.digitalink.recognition.*;
 
 public class MainActivity extends Activity {
 
-    final int BG=Color.rgb(255,251,245);
-    final int BUTTON=Color.rgb(255,253,248);
-    final int DARK=Color.rgb(39,47,64);
-    final int ORANGE=Color.rgb(255,120,20);
-    final int DEEP=Color.rgb(195,65,5);
-    final int LIGHT=Color.rgb(255,125,15);
+    int BG=Color.rgb(255,251,245);
+    int BUTTON=Color.rgb(255,253,248);
+    int DARK=Color.rgb(39,47,64);
+    int ORANGE=Color.rgb(255,120,20);
+    int DEEP=Color.rgb(195,65,5);
+    int LIGHT=Color.rgb(255,125,15);
+    boolean darkMode=false;
+
+    void loadTheme(){
+        darkMode=getSharedPreferences("calculator_settings",MODE_PRIVATE)
+            .getBoolean("dark_mode",false);
+        if(darkMode){
+            BG=Color.rgb(20,23,30);
+            BUTTON=Color.rgb(34,39,49);
+            DARK=Color.rgb(238,241,247);
+            ORANGE=Color.rgb(255,145,55);
+            DEEP=Color.rgb(255,155,75);
+            LIGHT=Color.rgb(255,180,95);
+        }else{
+            BG=Color.rgb(255,251,245);
+            BUTTON=Color.rgb(255,253,248);
+            DARK=Color.rgb(39,47,64);
+            ORANGE=Color.rgb(255,120,20);
+            DEEP=Color.rgb(195,65,5);
+            LIGHT=Color.rgb(255,125,15);
+        }
+    }
 
     String input="0",expression="",op="";
     double first=0;
@@ -62,6 +84,8 @@ public class MainActivity extends Activity {
     WindowManager.LayoutParams floatingParams;
     boolean floatingShown=false;
     boolean waitingOverlayPermission=false;
+    boolean restoreRequested=false;
+    boolean pendingThemeRecreate=false;
 
     int dp(float v){
         return (int)(v*getResources().getDisplayMetrics().density+.5f);
@@ -69,9 +93,22 @@ public class MainActivity extends Activity {
 
     public void onCreate(Bundle b){
         super.onCreate(b);
+        loadTheme();
+        ai=getSharedPreferences("calculator_settings",MODE_PRIVATE).getBoolean("last_ai_page",false);
 
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        if(Build.VERSION.SDK_INT>=23){
+            View decor=getWindow().getDecorView();
+            int flags=decor.getSystemUiVisibility();
+            if(darkMode) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            else flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if(Build.VERSION.SDK_INT>=26){
+                if(darkMode) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                else flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            decor.setSystemUiVisibility(flags);
+        }
 
         LinearLayout root=new LinearLayout(this);
         mainRoot=root;
@@ -87,12 +124,14 @@ public class MainActivity extends Activity {
         pages.addView(calculator);
         pages.addView(ink);
 
-        ink.setVisibility(View.GONE);
+        ink.setVisibility(ai?View.VISIBLE:View.GONE);
+        calculator.setVisibility(ai?View.GONE:View.VISIBLE);
 
         originalPagesLp=new LinearLayout.LayoutParams(-1,0,1);
         root.addView(pages,originalPagesLp);
 
         bar=new SwitchBar();
+        bar.pos=ai?1f:0f;
 
         originalBarLp=new LinearLayout.LayoutParams(-1,dp(76));
         originalBarLp.setMargins(dp(18),dp(4),dp(18),dp(10));
@@ -196,8 +235,25 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if(floatingShown)
+            restoreRequested=true;
+    }
+
+    @Override
     protected void onResume(){
         super.onResume();
+        if(restoreRequested){
+            restoreRequested=false;
+            closeFloatingCalculator();
+            if(pendingThemeRecreate){
+                pendingThemeRecreate=false;
+                recreate();
+                return;
+            }
+        }
         if(waitingOverlayPermission){
             waitingOverlayPermission=false;
             if(Build.VERSION.SDK_INT<23 || Settings.canDrawOverlays(this))
@@ -229,7 +285,7 @@ public class MainActivity extends Activity {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(dp(8),0,dp(8),0);
-        head.setBackground(makeRound(Color.rgb(242,231,214),dp(16)));
+        head.setBackground(makeRound(darkMode?Color.rgb(43,49,61):Color.rgb(242,231,214),dp(16)));
 
         TextView caption=new TextView(this);
         caption.setText("ماشین حساب");
@@ -306,8 +362,9 @@ public class MainActivity extends Activity {
             windowManager.addView(floatingView,floatingParams);
             floatingShown=true;
             new Handler(Looper.getMainLooper()).postDelayed(()->{
-                if(floatingShown)moveTaskToBack(true);
-            },180);
+                if(floatingShown && !restoreRequested)
+                    moveTaskToBack(true);
+            },250);
         }catch(Exception ex){
             // اگر ساخت پنجره ناموفق شد، هر دو View به چیدمان اصلی برگردند.
             restoreViewsToMainRoot();
@@ -343,10 +400,22 @@ public class MainActivity extends Activity {
     }
 
     void restoreFullScreen(){
-        closeFloatingCalculator();
-        Intent intent=new Intent(this,MainActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT|Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        startActivity(intent);
+        if(!floatingShown)return;
+
+        restoreRequested=true;
+
+        try{
+            Intent intent=new Intent(getApplicationContext(),MainActivity.class);
+            intent.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK |
+                Intent.FLAG_ACTIVITY_CLEAR_TOP |
+                Intent.FLAG_ACTIVITY_SINGLE_TOP |
+                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            );
+            startActivity(intent);
+        }catch(Exception ex){
+            restoreRequested=false;
+        }
     }
 
     GradientDrawable makeRound(int color,int radius){
@@ -786,7 +855,7 @@ public class MainActivity extends Activity {
                             p.setTextSize(size);
 
                             if(s.equals("="))
-                                p.setColor(Color.WHITE);
+                                p.setColor(BUTTON);
                             else if(oper(s))
                                 p.setShader(new LinearGradient(
                                     a.left,a.top,a.right,a.bottom,
@@ -1034,40 +1103,29 @@ public class MainActivity extends Activity {
     }
 
     void styleDialog(AlertDialog d){
-
         GradientDrawable bg=new GradientDrawable();
-
         bg.setColor(BG);
         bg.setCornerRadius(dp(24));
+        if(d.getWindow()!=null)d.getWindow().setBackgroundDrawable(bg);
 
-        if(d.getWindow()!=null)
-            d.getWindow().setBackgroundDrawable(bg);
+        TextView title=d.findViewById(getResources().getIdentifier(
+            "alertTitle","id","android"));
+        if(title!=null)title.setTextColor(DARK);
 
-        d.getButton(AlertDialog.BUTTON_NEGATIVE)
-            .setTextColor(DEEP);
-
+        if(d.getButton(AlertDialog.BUTTON_NEGATIVE)!=null)
+            d.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(DEEP);
         if(d.getButton(AlertDialog.BUTTON_POSITIVE)!=null)
-            d.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setTextColor(DEEP);
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(DEEP);
 
         ListView list=d.getListView();
-
         if(list!=null){
-
             list.setBackgroundColor(BUTTON);
-
-            list.setDivider(new ColorDrawable(
-                Color.rgb(239,230,215)
-            ));
-
+            list.setDivider(new ColorDrawable(darkMode?
+                Color.rgb(58,64,76):Color.rgb(239,230,215)));
             list.setDividerHeight(dp(1));
-
             for(int i=0;i<list.getChildCount();i++){
-
                 View v=list.getChildAt(i);
-
-                if(v instanceof TextView)
-                    ((TextView)v).setTextColor(DARK);
+                if(v instanceof TextView)((TextView)v).setTextColor(DARK);
             }
         }
     }
@@ -1099,34 +1157,56 @@ public class MainActivity extends Activity {
     }
 
     void showSettings(){
+        String[] items={
+            darkMode?"حالت شب: روشن ✓":"حالت شب: خاموش",
+            "پاک کردن تاریخچه",
+            "درباره برنامه"
+        };
+
+        android.widget.ArrayAdapter<String> adapter=
+            new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,items){
+                @Override
+                public View getView(int position,View convertView,android.view.ViewGroup parent){
+                    TextView tv=(TextView)super.getView(position,convertView,parent);
+                    tv.setTextColor(DARK);
+                    tv.setTextSize(16);
+                    tv.setPadding(dp(20),dp(12),dp(20),dp(12));
+                    tv.setBackgroundColor(BUTTON);
+                    return tv;
+                }
+            };
 
         AlertDialog d=new AlertDialog.Builder(this)
             .setTitle("تنظیمات")
-            .setItems(
-                new String[]{"پاک کردن تاریخچه","درباره برنامه"},
-                (dialog,i)->{
-
-                    if(i==0){
-
-                        history.clear();
-
+            .setAdapter(adapter,(dialog,i)->{
+                if(i==0){
+                    getSharedPreferences("calculator_settings",MODE_PRIVATE)
+                        .edit().putBoolean("dark_mode",!darkMode).apply();
+                    if(floatingShown){
+                        pendingThemeRecreate=true;
+                        restoreFullScreen();
                     }else{
-
-                        AlertDialog a=new AlertDialog.Builder(this)
-                            .setTitle("ماشین حساب")
-                            .setMessage("نسخه ۱")
-                            .setPositiveButton("بستن",null)
-                            .create();
-
-                        a.setOnShowListener(x->styleDialog(a));
-                        a.show();
+                        recreate();
                     }
+                }else if(i==1){
+                    history.clear();
+                    Toast.makeText(this,"تاریخچه پاک شد",Toast.LENGTH_SHORT).show();
+                }else{
+                    AlertDialog a=new AlertDialog.Builder(this)
+                        .setTitle("ماشین حساب")
+                        .setMessage("نسخه ۱")
+                        .setPositiveButton("بستن",null)
+                        .create();
+                    a.setOnShowListener(x->styleDialog(a));
+                    a.show();
                 }
-            )
+            })
             .setNegativeButton("بستن",null)
             .create();
-
         d.setOnShowListener(x->styleDialog(d));
+        if(floatingShown && Build.VERSION.SDK_INT>=26 && d.getWindow()!=null){
+            d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+        }
         d.show();
     }
 
@@ -1135,6 +1215,7 @@ public class MainActivity extends Activity {
         if(ai==next)return;
 
         ai=next;
+        getSharedPreferences("calculator_settings",MODE_PRIVATE).edit().putBoolean("last_ai_page",ai).apply();
 
         View from=next?calculator:ink;
         View to=next?ink:calculator;
@@ -1480,7 +1561,7 @@ public class MainActivity extends Activity {
             super(MainActivity.this);
 
             setOrientation(VERTICAL);
-            setBackgroundColor(Color.WHITE);
+            setBackgroundColor(BG);
 
             initializeRecognition();
 
@@ -1497,7 +1578,7 @@ public class MainActivity extends Activity {
 
                 protected void onDraw(Canvas c){
 
-                    c.drawColor(Color.WHITE);
+                    c.drawColor(BG);
 
                     p.setStyle(Paint.Style.STROKE);
                     p.setStrokeWidth(dp(1));
