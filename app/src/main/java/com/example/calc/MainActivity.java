@@ -49,9 +49,13 @@ public class MainActivity extends Activity {
     ArrayList<String> history=new ArrayList<>();
 
     FrameLayout pages;
+    LinearLayout mainRoot;
     View calculator;
     InkPage ink;
     SwitchBar bar;
+    LinearLayout.LayoutParams originalPagesLp;
+    LinearLayout.LayoutParams originalBarLp;
+    LinearLayout floatingContent;
 
     WindowManager windowManager;
     View floatingView;
@@ -70,6 +74,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(BG);
 
         LinearLayout root=new LinearLayout(this);
+        mainRoot=root;
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
         root.setPadding(dp(8),dp(8),dp(8),0);
@@ -84,16 +89,14 @@ public class MainActivity extends Activity {
 
         ink.setVisibility(View.GONE);
 
-        root.addView(pages,new LinearLayout.LayoutParams(-1,0,1));
+        originalPagesLp=new LinearLayout.LayoutParams(-1,0,1);
+        root.addView(pages,originalPagesLp);
 
         bar=new SwitchBar();
 
-        LinearLayout.LayoutParams lp=
-            new LinearLayout.LayoutParams(-1,dp(76));
-
-        lp.setMargins(dp(18),dp(4),dp(18),dp(10));
-
-        root.addView(bar,lp);
+        originalBarLp=new LinearLayout.LayoutParams(-1,dp(76));
+        originalBarLp.setMargins(dp(18),dp(4),dp(18),dp(10));
+        root.addView(bar,originalBarLp);
 
         setContentView(root);
     }
@@ -203,40 +206,69 @@ public class MainActivity extends Activity {
     }
 
     void showFloatingCalculator(){
-        if(floatingShown || calculator==null || pages==null)return;
+        if(floatingShown || pages==null || bar==null || mainRoot==null)return;
+        if(Build.VERSION.SDK_INT>=23 && !Settings.canDrawOverlays(this))return;
+
         windowManager=(WindowManager)getSystemService(WINDOW_SERVICE);
         if(windowManager==null)return;
 
-        ViewGroup parent=(ViewGroup)calculator.getParent();
-        if(parent!=null)parent.removeView(calculator);
+        // کل بخش صفحات (ماشین‌حساب و AI) و نوار انتخاب صفحه منتقل می‌شوند.
+        ViewGroup pagesParent=(ViewGroup)pages.getParent();
+        ViewGroup barParent=(ViewGroup)bar.getParent();
+        if(pagesParent!=null)pagesParent.removeView(pages);
+        if(barParent!=null)barParent.removeView(bar);
 
         LinearLayout shell=new LinearLayout(this);
         shell.setOrientation(LinearLayout.VERTICAL);
         shell.setBackground(makeRound(BG,dp(20)));
         shell.setClipToOutline(true);
         shell.setElevation(dp(14));
+        shell.setPadding(dp(5),dp(5),dp(5),dp(3));
 
         LinearLayout head=new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(dp(14),0,dp(8),0);
-        head.setBackground(makeRound(Color.rgb(242,231,214),dp(18)));
+        head.setPadding(dp(8),0,dp(8),0);
+        head.setBackground(makeRound(Color.rgb(242,231,214),dp(16)));
+
         TextView caption=new TextView(this);
         caption.setText("ماشین حساب");
         caption.setTextColor(DARK);
-        caption.setTextSize(15);
+        caption.setTextSize(14);
         caption.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        caption.setGravity(Gravity.CENTER);
         head.addView(caption,new LinearLayout.LayoutParams(0,dp(42),1));
+
+        TextView restore=new TextView(this);
+        restore.setText("↗");
+        restore.setTextSize(22);
+        restore.setTextColor(DARK);
+        restore.setGravity(Gravity.CENTER);
+        restore.setContentDescription("بازگشت به حالت تمام صفحه");
+        head.addView(restore,new LinearLayout.LayoutParams(dp(40),dp(42)));
+
         TextView close=new TextView(this);
         close.setText("×");
         close.setTextSize(27);
         close.setTextColor(DEEP);
         close.setGravity(Gravity.CENTER);
-        head.addView(close,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        close.setContentDescription("بستن پنجره شناور و بازگشت");
+        head.addView(close,new LinearLayout.LayoutParams(dp(40),dp(42)));
         shell.addView(head,new LinearLayout.LayoutParams(-1,dp(42)));
-        shell.addView(calculator,new LinearLayout.LayoutParams(-1,0,1));
 
-        close.setOnClickListener(v->closeFloatingCalculator());
-        head.setOnTouchListener(new View.OnTouchListener(){
+        floatingContent=new LinearLayout(this);
+        floatingContent.setOrientation(LinearLayout.VERTICAL);
+        floatingContent.addView(pages,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout.LayoutParams floatingBarLp=new LinearLayout.LayoutParams(-1,dp(58));
+        floatingBarLp.setMargins(dp(8),dp(1),dp(8),dp(4));
+        floatingContent.addView(bar,floatingBarLp);
+        shell.addView(floatingContent,new LinearLayout.LayoutParams(-1,0,1));
+
+        close.setOnClickListener(v->restoreFullScreen());
+        restore.setOnClickListener(v->restoreFullScreen());
+
+        // جابه‌جایی پنجره با کشیدن عنوان؛ دکمه‌های برگشت و بستن مستقل می‌مانند.
+        caption.setOnTouchListener(new View.OnTouchListener(){
             float sx,sy; int ox,oy;
             public boolean onTouch(View v,MotionEvent e){
                 if(e.getAction()==MotionEvent.ACTION_DOWN){
@@ -257,33 +289,64 @@ public class MainActivity extends Activity {
         int type=Build.VERSION.SDK_INT>=26?
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:
             WindowManager.LayoutParams.TYPE_PHONE;
-        int width=Math.min(dp(350),getResources().getDisplayMetrics().widthPixels-dp(24));
-        int height=Math.min(dp(590),(int)(getResources().getDisplayMetrics().heightPixels*.78f));
+        int screenW=getResources().getDisplayMetrics().widthPixels;
+        int screenH=getResources().getDisplayMetrics().heightPixels;
+        // عرض 74٪ و ارتفاع 54٪؛ مساحت پنجره نزدیک به 40٪ کل نمایشگر است.
+        int width=Math.max(dp(250),(int)(screenW*.74f));
+        int height=Math.max(dp(420),(int)(screenH*.54f));
+        height=Math.min(height,screenH-dp(70));
         floatingParams=new WindowManager.LayoutParams(width,height,type,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
-        floatingParams.gravity=Gravity.TOP|Gravity.START;
-        floatingParams.x=dp(12);
-        floatingParams.y=dp(90);
+        floatingParams.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;
+        floatingParams.x=0;
+        floatingParams.y=Math.max(dp(35),(screenH-height)/2);
         floatingView=shell;
+
         try{
             windowManager.addView(floatingView,floatingParams);
             floatingShown=true;
+            new Handler(Looper.getMainLooper()).postDelayed(()->{
+                if(floatingShown)moveTaskToBack(true);
+            },180);
         }catch(Exception ex){
-            shell.removeView(calculator);
-            pages.addView(calculator,0);
+            // اگر ساخت پنجره ناموفق شد، هر دو View به چیدمان اصلی برگردند.
+            restoreViewsToMainRoot();
             floatingView=null;
+            floatingContent=null;
         }
     }
 
+    void restoreViewsToMainRoot(){
+        if(pages!=null && pages.getParent() instanceof ViewGroup)
+            ((ViewGroup)pages.getParent()).removeView(pages);
+        if(bar!=null && bar.getParent() instanceof ViewGroup)
+            ((ViewGroup)bar.getParent()).removeView(bar);
+
+        if(mainRoot!=null){
+            if(pages!=null && pages.getParent()==null)
+                mainRoot.addView(pages,originalPagesLp!=null?new LinearLayout.LayoutParams(originalPagesLp):new LinearLayout.LayoutParams(-1,0,1));
+            if(bar!=null && bar.getParent()==null)
+                mainRoot.addView(bar,originalBarLp!=null?new LinearLayout.LayoutParams(originalBarLp):new LinearLayout.LayoutParams(-1,dp(76)));
+        }
+        if(floatingContent!=null && floatingContent.getParent() instanceof ViewGroup)
+            ((ViewGroup)floatingContent.getParent()).removeView(floatingContent);
+        floatingContent=null;
+    }
+
     void closeFloatingCalculator(){
-        if(!floatingShown)return;
-        try{windowManager.removeViewImmediate(floatingView);}catch(Exception ignored){}
+        if(floatingShown && windowManager!=null && floatingView!=null){
+            try{windowManager.removeViewImmediate(floatingView);}catch(Exception ignored){}
+        }
         floatingShown=false;
         floatingView=null;
-        if(calculator.getParent() instanceof ViewGroup)
-            ((ViewGroup)calculator.getParent()).removeView(calculator);
-        if(calculator.getParent()==null)pages.addView(calculator,0);
-        calculator.setVisibility(View.VISIBLE);
+        restoreViewsToMainRoot();
+    }
+
+    void restoreFullScreen(){
+        closeFloatingCalculator();
+        Intent intent=new Intent(this,MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(intent);
     }
 
     GradientDrawable makeRound(int color,int radius){
@@ -544,11 +607,11 @@ public class MainActivity extends Activity {
 
             boolean equals=down.equals("=");
             int center=equals
-                ? Color.argb(42,255,255,255)
-                : Color.argb(42,255,132,45);
+                ? Color.argb(72,255,255,255)
+                : Color.argb(72,255,132,45);
             int mid=equals
-                ? Color.argb(16,255,255,255)
-                : Color.argb(16,255,155,75);
+                ? Color.argb(29,255,255,255)
+                : Color.argb(29,255,155,75);
             int edge=Color.argb(0,255,135,45);
 
             c.save();
@@ -560,10 +623,10 @@ public class MainActivity extends Activity {
             glowPaint.setAntiAlias(true);
             glowPaint.setDither(true);
             glowPaint.setShader(new RadialGradient(
-                touchX,touchY,dp(96),
+                touchX,touchY,dp(106),
                 new int[]{center,mid,edge},
                 new float[]{0f,.48f,1f},Shader.TileMode.CLAMP));
-            c.drawCircle(touchX,touchY,dp(96),glowPaint);
+            c.drawCircle(touchX,touchY,dp(106),glowPaint);
             glowPaint.setShader(null);
             c.restore();
         }
@@ -2664,6 +2727,7 @@ public class MainActivity extends Activity {
         if(floatingShown && windowManager!=null && floatingView!=null){
             try{windowManager.removeViewImmediate(floatingView);}catch(Exception ignored){}
             floatingShown=false;
+            floatingView=null;
         }
 
         if(ink!=null){
