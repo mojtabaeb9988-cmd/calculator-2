@@ -322,39 +322,32 @@ public class MainActivity extends Activity {
 
             boolean equals=down.equals("=");
 
-            int white=Color.argb(0,255,255,255);
-            int whiteGlow=Color.argb(210,255,255,255);
-            int orangeGlow=Color.argb(185,255,120,20);
+            // فقط یک نوار نورانی باریک روی لبه دکمه می‌چرخد؛
+            // سطح اصلی دکمه کاملاً دست‌نخورده می‌ماند.
+            int transparent=Color.argb(0,255,255,255);
+            int soft=equals
+                ? Color.argb(45,255,255,255)
+                : Color.argb(35,255,145,65);
+            int bright=equals
+                ? Color.argb(245,255,255,255)
+                : Color.argb(235,255,135,45);
 
-            int[] colors;
+            int[] colors={
+                transparent,soft,bright,soft,transparent,
+                transparent,transparent
+            };
 
-            if(equals){
-                colors=new int[]{
-                    white,whiteGlow,white,whiteGlow,white,whiteGlow,white
-                };
-            }else{
-                colors=new int[]{
-                    white,orangeGlow,whiteGlow,white,
-                    orangeGlow,whiteGlow,white
-                };
-            }
-
-            float[] positions=new float[]{
-                0f,.18f,.30f,.48f,.66f,.82f,1f
+            float[] positions={
+                0f,.36f,.44f,.52f,.60f,.80f,1f
             };
 
             c.save();
 
-            Path clip=new Path();
-            clip.addRoundRect(
-                a,a.height()/2f,a.height()/2f,
-                Path.Direction.CW
-            );
-            c.clipPath(clip);
-
             p.reset();
             p.setAntiAlias(true);
-            p.setStyle(Paint.Style.FILL);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(dp(4f));
+            p.setStrokeCap(Paint.Cap.ROUND);
 
             SweepGradient sweep=new SweepGradient(
                 a.centerX(),a.centerY(),colors,positions
@@ -365,28 +358,59 @@ public class MainActivity extends Activity {
             sweep.setLocalMatrix(matrix);
 
             p.setShader(sweep);
-            c.drawRoundRect(
-                a,a.height()/2f,a.height()/2f,p
+
+            RectF edge=new RectF(
+                a.left+dp(2),a.top+dp(2),
+                a.right-dp(2),a.bottom-dp(2)
             );
 
-            // هاله ظریف در لبه داخلی دکمه؛ بدون تغییر رنگ پایه
+            c.drawRoundRect(
+                edge,edge.height()/2f,edge.height()/2f,p
+            );
+
+            // هاله خیلی ملایم فقط زیر همان نوار نورانی
+            p.setStrokeWidth(dp(7f));
+            p.setColor(equals
+                ? Color.argb(28,255,255,255)
+                : Color.argb(22,255,135,45)
+            );
             p.setShader(null);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(dp(1.5f));
-            p.setColor(equals?
-                Color.argb(175,255,255,255):
-                Color.argb(125,255,145,65)
-            );
 
             c.drawRoundRect(
-                new RectF(
-                    a.left+dp(1),a.top+dp(1),
-                    a.right-dp(1),a.bottom-dp(1)
-                ),
-                a.height()/2f,a.height()/2f,p
+                edge,edge.height()/2f,edge.height()/2f,p
             );
 
             c.restore();
+        }
+
+        void finishGlow(){
+
+            if(glowAnimator!=null){
+                glowAnimator.cancel();
+                glowAnimator=null;
+            }
+
+            final float from=glowAngle;
+            ValueAnimator finish=ValueAnimator.ofFloat(from,from+360f);
+            finish.setDuration(600);
+            finish.setInterpolator(new LinearInterpolator());
+
+            finish.addUpdateListener(a->{
+                glowAngle=(float)a.getAnimatedValue();
+                invalidate();
+            });
+
+            finish.addListener(new AnimatorListenerAdapter(){
+                @Override
+                public void onAnimationEnd(Animator animation){
+                    down="";
+                    glowAngle=0f;
+                    invalidate();
+                }
+            });
+
+            glowAnimator=finish;
+            finish.start();
         }
 
         float weight(String s){
@@ -589,7 +613,12 @@ public class MainActivity extends Activity {
                 if(!key.isEmpty()&&key.equals(down))
                     press(key);
 
-                stopGlow();
+                // بعد از رها کردن هم نور یک دور کامل می‌چرخد.
+                if(!down.isEmpty())
+                    finishGlow();
+                else
+                    stopGlow();
+
                 return true;
             }
 
