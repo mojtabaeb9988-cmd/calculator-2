@@ -270,37 +270,23 @@ public class MainActivity extends Activity {
 
         void beginTouchGlow(String key,float x,float y){
 
-            touching=true;
-            moveTouchGlow(key,x,y);
-        }
-
-        // نور همراه مختصات واقعی انگشت حرکت می‌کند؛ اگر انگشت در فاصله‌ی
-        // دو کلید باشد، مرکز نور به نزدیک‌ترین نقطه‌ی داخل همان کلید می‌چسبد.
-        void moveTouchGlow(String key,float x,float y){
-
-            if(!touching || key==null || key.isEmpty())
-                return;
-
             activeKey=key;
-
-            RectF a=findKeyRect(key);
-
-            float inset=Math.min(dp(3),a.width()*.08f);
-
-            touchX=Math.max(a.left+inset,Math.min(x,a.right-inset));
-            touchY=Math.max(a.top+inset,Math.min(y,a.bottom-inset));
-
+            touchX=x;
+            touchY=y;
+            touching=true;
             invalidate();
         }
 
-        RectF findKeyRect(String key){
+        // حرکت بدون تأخیر مصنوعی؛ مختصات نور در هر فریم از خود انگشت می‌آید
+        void moveTouchGlow(String key,float x,float y){
 
-            for(int r=0;r<5;r++)
-                for(int j=0;j<keys[r].length;j++)
-                    if(keys[r][j].equals(key))
-                        return rect(r,j);
+            if(!touching)
+                return;
 
-            return new RectF();
+            activeKey=key;
+            touchX=x;
+            touchY=y;
+            invalidate();
         }
 
         void endTouchGlow(){
@@ -349,45 +335,24 @@ public class MainActivity extends Activity {
 
         void drawTouchGlow(Canvas c,RectF keyRect,String key){
 
-            if(!touching || !key.equals(activeKey))
+            if(!touching||activeKey.isEmpty()||!activeKey.equals(key))
                 return;
 
             boolean equals=key.equals("=");
 
-            int haloCenter=equals
-                ? Color.argb(25,255,255,255)
-                : Color.argb(24,255,145,65);
+            // نور مرکزی ملایم با پخش تدریجی؛ بدون حلقه و بدون تغییر رنگ سطح دکمه
+            int centerColor=equals
+                ? Color.argb(112,255,255,255)
+                : Color.argb(118,255,145,65);
 
-            int haloEdge=Color.argb(0,255,145,65);
+            int middleColor=equals
+                ? Color.argb(58,255,255,255)
+                : Color.argb(58,255,160,85);
 
-            int glowCenter=equals
-                ? Color.argb(78,255,255,255)
-                : Color.argb(68,255,151,78);
+            int edgeColor=Color.argb(0,255,145,65);
 
-            int glowMiddle=equals
-                ? Color.argb(34,255,255,255)
-                : Color.argb(30,255,170,105);
+            float radius=Math.max(keyRect.width(),keyRect.height())*1.08f;
 
-            int clear=Color.argb(0,255,150,80);
-
-            float size=Math.max(keyRect.width(),keyRect.height());
-            float haloRadius=size*.88f;
-            float glowRadius=size*.72f;
-
-            // پخش بسیار لطیف نور اطراف کلید؛ بدون خط دور یا حلقه
-            glowPaint.reset();
-            glowPaint.setAntiAlias(true);
-            glowPaint.setDither(true);
-            glowPaint.setStyle(Paint.Style.FILL);
-            glowPaint.setShader(new RadialGradient(
-                touchX,touchY,haloRadius,
-                new int[]{haloCenter,haloEdge},
-                new float[]{0f,1f},
-                Shader.TileMode.CLAMP
-            ));
-            c.drawCircle(touchX,touchY,haloRadius,glowPaint);
-
-            // هاله‌ی اصلی روی سطح همان دکمه می‌ماند و شکل دکمه را عوض نمی‌کند
             c.save();
 
             Path clip=new Path();
@@ -399,16 +364,27 @@ public class MainActivity extends Activity {
             );
             c.clipPath(clip);
 
+            glowPaint.reset();
+            glowPaint.setAntiAlias(true);
+            glowPaint.setDither(true);
+            glowPaint.setStyle(Paint.Style.FILL);
+            // اگر انگشت در فاصله‌ی بین دو دکمه باشد، مرکز نور روی لبه‌ی نزدیک
+            // دکمه قرار می‌گیرد؛ وقتی وارد دکمه شد، دقیقاً زیر انگشت می‌آید.
+            float glowX=Math.max(keyRect.left,
+                Math.min(touchX,keyRect.right));
+            float glowY=Math.max(keyRect.top,
+                Math.min(touchY,keyRect.bottom));
+
             glowPaint.setShader(new RadialGradient(
-                touchX,touchY,glowRadius,
-                new int[]{glowCenter,glowMiddle,clear},
-                new float[]{0f,.48f,1f},
+                glowX,glowY,radius,
+                new int[]{centerColor,middleColor,edgeColor},
+                new float[]{0f,.52f,1f},
                 Shader.TileMode.CLAMP
             ));
 
-            c.drawCircle(touchX,touchY,glowRadius,glowPaint);
-
+            c.drawCircle(glowX,glowY,radius,glowPaint);
             glowPaint.setShader(null);
+
             c.restore();
         }
 
@@ -614,10 +590,12 @@ public class MainActivity extends Activity {
                 if(touching){
                     String key=nearestKey(x,y);
 
-                    if(!key.isEmpty()){
+                    if(!key.isEmpty())
                         moveTouchGlow(key,x,y);
-                    }else{
+                    else{
                         activeKey="";
+                        touchX=x;
+                        touchY=y;
                         invalidate();
                     }
                 }
