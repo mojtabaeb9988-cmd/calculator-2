@@ -1,5 +1,4 @@
 package com.example.calc;
-
 import android.app.*;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -18,20 +17,16 @@ import android.view.*;
 import android.view.animation.*;
 import android.widget.*;
 import android.animation.*;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.math.BigDecimal;
-
 import com.google.mlkit.common.MlKitException;
 import com.google.mlkit.common.model.DownloadConditions;
 import com.google.mlkit.common.model.RemoteModelManager;
 import com.google.mlkit.vision.digitalink.recognition.*;
-
 public class MainActivity extends Activity {
-
     int BG=Color.rgb(255,251,245);
     int BUTTON=Color.rgb(255,253,248);
     int DARK=Color.rgb(39,47,64);
@@ -42,7 +37,6 @@ public class MainActivity extends Activity {
     boolean engineeringMode=false;
     Keypad keypadView;
     TextView engineeringToggle;
-
     void loadTheme(){
         darkMode=getSharedPreferences("calculator_settings",MODE_PRIVATE)
             .getBoolean("dark_mode",false);
@@ -62,19 +56,14 @@ public class MainActivity extends Activity {
             LIGHT=Color.rgb(255,125,15);
         }
     }
-
     String input="0",expression="",op="";
     double first=0;
-
     boolean newInput=false;
     boolean finished=false;
     boolean ai=false;
-
     TextView display;
     ScrollView scroll;
-
     ArrayList<String> history=new ArrayList<>();
-
     FrameLayout pages;
     LinearLayout mainRoot;
     View calculator;
@@ -83,7 +72,6 @@ public class MainActivity extends Activity {
     LinearLayout.LayoutParams originalPagesLp;
     LinearLayout.LayoutParams originalBarLp;
     LinearLayout floatingContent;
-
     WindowManager windowManager;
     View floatingView;
     WindowManager.LayoutParams floatingParams;
@@ -91,46 +79,33 @@ public class MainActivity extends Activity {
     boolean waitingOverlayPermission=false;
     boolean restoreRequested=false;
     boolean pendingThemeRecreate=false;
-
     int dp(float v){
         return (int)(v*getResources().getDisplayMetrics().density+.5f);
     }
-
     public void onCreate(Bundle b){
         super.onCreate(b);
         loadTheme();
         ai=getSharedPreferences("calculator_settings",MODE_PRIVATE).getBoolean("last_ai_page",false);
-
         applySystemBarTheme();
-
         LinearLayout root=new LinearLayout(this);
         mainRoot=root;
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
         root.setPadding(dp(8),dp(8),dp(8),0);
-
         pages=new FrameLayout(this);
-
         calculator=makeCalculator();
         ink=new InkPage();
-
         pages.addView(calculator);
         pages.addView(ink);
-
         ink.setVisibility(ai?View.VISIBLE:View.GONE);
         calculator.setVisibility(ai?View.GONE:View.VISIBLE);
-
         originalPagesLp=new LinearLayout.LayoutParams(-1,0,1);
         root.addView(pages,originalPagesLp);
-
         bar=new SwitchBar();
         bar.pos=ai?1f:0f;
-
         originalBarLp=new LinearLayout.LayoutParams(-1,dp(76));
         originalBarLp.setMargins(dp(18),dp(4),dp(18),dp(10));
         root.addView(bar,originalBarLp);
-
-        // صفحه معرفی فقط هنگام ورود اولیه نمایش داده می‌شود؛ با recreate دوباره اجرا نمی‌شود.
         if(b==null){
             showPremiumIntro(root);
         }else{
@@ -138,7 +113,6 @@ public class MainActivity extends Activity {
             applySystemBarTheme();
         }
     }
-
     void applySystemBarTheme(){
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
@@ -154,7 +128,6 @@ public class MainActivity extends Activity {
             decor.setSystemUiVisibility(flags);
         }
     }
-
     LinearLayout makeBrandWord(String word,boolean orangeFirst){
         LinearLayout line=new LinearLayout(this);
         line.setOrientation(LinearLayout.HORIZONTAL);
@@ -178,7 +151,6 @@ public class MainActivity extends Activity {
         }
         return line;
     }
-
     void showPremiumIntro(View appRoot){
         getWindow().setStatusBarColor(Color.WHITE);
         getWindow().setNavigationBarColor(Color.WHITE);
@@ -190,7 +162,6 @@ public class MainActivity extends Activity {
         }
         FrameLayout splash=new FrameLayout(this);
         splash.setBackgroundColor(Color.WHITE);
-
         LinearLayout logo=new LinearLayout(this);
         logo.setOrientation(LinearLayout.VERTICAL);
         logo.setGravity(Gravity.CENTER);
@@ -201,12 +172,10 @@ public class MainActivity extends Activity {
         logo.addView(second,secondLp);
         FrameLayout.LayoutParams logoLp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER);
         splash.addView(logo,logoLp);
-
         logo.setScaleX(.94f);
         logo.setScaleY(.94f);
         logo.animate().scaleX(1f).scaleY(1f).setStartDelay(100)
             .setDuration(850).setInterpolator(new DecelerateInterpolator()).start();
-
         setContentView(splash);
         new Handler(Looper.getMainLooper()).postDelayed(()->{
             setContentView(appRoot);
@@ -214,7 +183,6 @@ public class MainActivity extends Activity {
             animateAppEntrance();
         },3000);
     }
-
     void animateAppEntrance(){
         if(pages!=null){
             for(int i=0;i<pages.getChildCount();i++){
@@ -239,54 +207,37 @@ public class MainActivity extends Activity {
                 .setInterpolator(new DecelerateInterpolator(1.7f)).start();
         }
     }
-
     View makeCalculator(){
-
         LinearLayout box=new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-
         LinearLayout upper=new LinearLayout(this);
         upper.setOrientation(LinearLayout.VERTICAL);
-
         LinearLayout toolbar=new LinearLayout(this);
-
         IconView h=new IconView(false);
         IconView s=new IconView(true);
-
         h.setOnClickListener(v->showHistory());
         s.setOnClickListener(v->showSettings());
-
         toolbar.addView(h,new LinearLayout.LayoutParams(dp(52),dp(48)));
-
         toolbar.addView(
             new Space(this),
             new LinearLayout.LayoutParams(0,1,1)
         );
-
         MinimizeView minimize=new MinimizeView();
         minimize.setOnClickListener(v->minimizeCalculator());
         minimize.setContentDescription("کوچک کردن ماشین حساب");
         toolbar.addView(minimize,
             new LinearLayout.LayoutParams(dp(52),dp(48)));
-
         toolbar.addView(
             new Space(this),
             new LinearLayout.LayoutParams(0,1,1)
         );
-
         toolbar.addView(s,new LinearLayout.LayoutParams(dp(52),dp(48)));
-
         upper.addView(toolbar);
-
-        // نمایشگر چندخطی
         scroll=new ScrollView(this);
-
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setFillViewport(true);
         scroll.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-
         display=new TextView(this);
-
         display.setText("0");
         display.setTextColor(DARK);
         display.setTextSize(42);
@@ -297,25 +248,19 @@ public class MainActivity extends Activity {
         display.setTextDirection(View.TEXT_DIRECTION_LTR);
         display.setTypeface(Typeface.create("sans-serif-medium",0));
         display.setPadding(dp(5),dp(8),dp(8),dp(12));
-
         scroll.addView(
             display,
             new ScrollView.LayoutParams(-1,-2)
         );
-
         upper.addView(
             scroll,
             new LinearLayout.LayoutParams(-1,0,1)
         );
-
         box.addView(upper,new LinearLayout.LayoutParams(-1,0,34));
-
-        // انتخاب حالت، بدون قاب و دقیقاً بالای ردیف اول صفحه‌کلید (AC)
         LinearLayout modeRow=new LinearLayout(this);
         modeRow.setOrientation(LinearLayout.HORIZONTAL);
         modeRow.setGravity(Gravity.CENTER_VERTICAL);
         modeRow.setPadding(dp(18),0,0,0);
-
         engineeringToggle=new TextView(this);
         engineeringToggle.setText("ƒx");
         engineeringToggle.setTextColor(DEEP);
@@ -327,7 +272,6 @@ public class MainActivity extends Activity {
         engineeringToggle.setOnClickListener(v->toggleEngineeringMode());
         modeRow.addView(engineeringToggle,
             new LinearLayout.LayoutParams(dp(30),dp(28)));
-
         TextView modeLabel=new TextView(this);
         modeLabel.setText("Scientific");
         modeLabel.setTextColor(DEEP);
@@ -337,33 +281,23 @@ public class MainActivity extends Activity {
         modeLabel.setPadding(dp(3),0,0,0);
         modeRow.addView(modeLabel,
             new LinearLayout.LayoutParams(-2,dp(28)));
-
         box.addView(modeRow,new LinearLayout.LayoutParams(-1,dp(30)));
-
         keypadView=new Keypad();
         Keypad keypad=keypadView;
         keypad.setTranslationY(dp(6));
         box.addView(keypad,new LinearLayout.LayoutParams(-1,0,57));
-
         Signature signature=new Signature();
         signature.setTranslationY(dp(6));
         box.addView(signature,new LinearLayout.LayoutParams(-1,0,5));
-
         box.addView(new Space(this),new LinearLayout.LayoutParams(-1,0,4));
-
         return box;
     }
-
     void toggleEngineeringMode(){
-
         if(keypadView==null)return;
-
         if(keypadView.getAnimation()!=null)
             keypadView.clearAnimation();
-
         keypadView.animate().cancel();
         keypadView.setCameraDistance(dp(4200));
-
         keypadView.animate()
             .rotationY(86f)
             .alpha(.35f)
@@ -372,7 +306,6 @@ public class MainActivity extends Activity {
             .withEndAction(()->{
                 engineeringMode=!engineeringMode;
                 keys=engineeringMode?engineeringKeys:standardKeys;
-
                 engineeringToggle.setText(engineeringMode?"ƒ":"ƒx");
                 engineeringToggle.setContentDescription(
                     engineeringMode?"بازگشت به حالت Standard":"تبدیل به حالت Scientific"
@@ -386,7 +319,6 @@ public class MainActivity extends Activity {
                         );
                     }
                 }
-
                 keypadView.invalidate();
                 keypadView.setRotationY(-86f);
                 keypadView.setAlpha(.35f);
@@ -399,7 +331,6 @@ public class MainActivity extends Activity {
             })
             .start();
     }
-
     void minimizeCalculator(){
         if(Build.VERSION.SDK_INT>=23 && !Settings.canDrawOverlays(this)){
             waitingOverlayPermission=true;
@@ -410,7 +341,6 @@ public class MainActivity extends Activity {
         }
         showFloatingCalculator();
     }
-
     @Override
     public void onBackPressed(){
         if(floatingShown){
@@ -419,7 +349,6 @@ public class MainActivity extends Activity {
         }
         super.onBackPressed();
     }
-
     @Override
     public boolean dispatchKeyEvent(KeyEvent event){
         if(floatingShown && event.getKeyCode()==KeyEvent.KEYCODE_BACK){
@@ -429,7 +358,6 @@ public class MainActivity extends Activity {
         }
         return super.dispatchKeyEvent(event);
     }
-
     @Override
     protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
@@ -437,7 +365,6 @@ public class MainActivity extends Activity {
         if(floatingShown)
             restoreRequested=true;
     }
-
     @Override
     protected void onResume(){
         super.onResume();
@@ -456,33 +383,26 @@ public class MainActivity extends Activity {
                 showFloatingCalculator();
         }
     }
-
     void showFloatingCalculator(){
         if(floatingShown || pages==null || bar==null || mainRoot==null)return;
         if(Build.VERSION.SDK_INT>=23 && !Settings.canDrawOverlays(this))return;
-
         windowManager=(WindowManager)getSystemService(WINDOW_SERVICE);
         if(windowManager==null)return;
-
-        // کل بخش صفحات (ماشین‌حساب و AI) و نوار انتخاب صفحه منتقل می‌شوند.
         ViewGroup pagesParent=(ViewGroup)pages.getParent();
         ViewGroup barParent=(ViewGroup)bar.getParent();
         if(pagesParent!=null)pagesParent.removeView(pages);
         if(barParent!=null)barParent.removeView(bar);
-
         LinearLayout shell=new LinearLayout(this);
         shell.setOrientation(LinearLayout.VERTICAL);
         shell.setBackground(makeRound(BG,dp(20)));
         shell.setClipToOutline(true);
         shell.setElevation(dp(14));
         shell.setPadding(dp(5),dp(5),dp(5),dp(3));
-
         LinearLayout head=new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(dp(8),0,dp(8),0);
         head.setBackground(makeRound(darkMode?Color.rgb(43,49,61):Color.rgb(242,231,214),dp(16)));
-
         TextView caption=new TextView(this);
         caption.setText("ماشین حساب");
         caption.setTextColor(DARK);
@@ -490,13 +410,11 @@ public class MainActivity extends Activity {
         caption.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         caption.setGravity(Gravity.CENTER);
         head.addView(caption,new LinearLayout.LayoutParams(0,dp(42),1));
-
         RestoreWindowIcon restore=new RestoreWindowIcon();
         restore.setContentDescription("بازگشت به حالت تمام صفحه");
         LinearLayout.LayoutParams restoreLp=new LinearLayout.LayoutParams(dp(38),dp(42));
         restoreLp.setMargins(0,0,dp(10),0);
         head.addView(restore,restoreLp);
-
         TextView close=new TextView(this);
         close.setText("×");
         close.setTextSize(27);
@@ -505,21 +423,15 @@ public class MainActivity extends Activity {
         close.setContentDescription("بستن کامل ماشین حساب شناور");
         head.addView(close,new LinearLayout.LayoutParams(dp(38),dp(42)));
         shell.addView(head,new LinearLayout.LayoutParams(-1,dp(42)));
-
         floatingContent=new LinearLayout(this);
         floatingContent.setOrientation(LinearLayout.VERTICAL);
         floatingContent.addView(pages,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout.LayoutParams floatingBarLp=new LinearLayout.LayoutParams(-1,dp(58));
-        // برای دستگیره تغییر اندازه در گوشه پایین راست، فضای خالی رزرو می‌شود.
         floatingBarLp.setMargins(dp(8),dp(1),dp(40),dp(4));
         floatingContent.addView(bar,floatingBarLp);
         shell.addView(floatingContent,new LinearLayout.LayoutParams(-1,0,1));
-
-        // آیکون دو مستطیل فقط ظاهر دکمه بازگشت است؛ عملکرد قبلی آن حفظ می‌شود.
         restore.setOnClickListener(v->restoreFullScreen());
         close.setOnClickListener(v->closeFloatingAndExit());
-
-        // جابه‌جایی پنجره با کشیدن عنوان؛ دکمه‌های برگشت و بستن مستقل می‌مانند.
         caption.setOnTouchListener(new View.OnTouchListener(){
             float sx,sy; int ox,oy;
             public boolean onTouch(View v,MotionEvent e){
@@ -537,13 +449,11 @@ public class MainActivity extends Activity {
                 return e.getAction()==MotionEvent.ACTION_UP;
             }
         });
-
         int type=Build.VERSION.SDK_INT>=26?
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:
             WindowManager.LayoutParams.TYPE_PHONE;
         int screenW=getResources().getDisplayMetrics().widthPixels;
         int screenH=getResources().getDisplayMetrics().heightPixels;
-        // عرض 74٪ و ارتفاع 54٪؛ مساحت پنجره نزدیک به 40٪ کل نمایشگر است.
         int width=Math.max(dp(250),(int)(screenW*.74f));
         int height=Math.max(dp(420),(int)(screenH*.54f));
         height=Math.min(height,screenH-dp(70));
@@ -555,7 +465,6 @@ public class MainActivity extends Activity {
         floatingParams.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;
         floatingParams.x=0;
         floatingParams.y=Math.max(dp(35),(screenH-height)/2);
-
         FrameLayout floatingFrame=new FrameLayout(this){
             @Override
             public boolean dispatchKeyEvent(KeyEvent event){
@@ -600,7 +509,6 @@ public class MainActivity extends Activity {
         });
         floatingView=floatingFrame;
         floatingFrame.requestFocus();
-
         try{
             windowManager.addView(floatingView,floatingParams);
             floatingShown=true;
@@ -609,19 +517,16 @@ public class MainActivity extends Activity {
                     moveTaskToBack(true);
             },250);
         }catch(Exception ex){
-            // اگر ساخت پنجره ناموفق شد، هر دو View به چیدمان اصلی برگردند.
             restoreViewsToMainRoot();
             floatingView=null;
             floatingContent=null;
         }
     }
-
     void restoreViewsToMainRoot(){
         if(pages!=null && pages.getParent() instanceof ViewGroup)
             ((ViewGroup)pages.getParent()).removeView(pages);
         if(bar!=null && bar.getParent() instanceof ViewGroup)
             ((ViewGroup)bar.getParent()).removeView(bar);
-
         if(mainRoot!=null){
             if(pages!=null && pages.getParent()==null)
                 mainRoot.addView(pages,originalPagesLp!=null?new LinearLayout.LayoutParams(originalPagesLp):new LinearLayout.LayoutParams(-1,0,1));
@@ -632,7 +537,6 @@ public class MainActivity extends Activity {
             ((ViewGroup)floatingContent.getParent()).removeView(floatingContent);
         floatingContent=null;
     }
-
     void closeFloatingCalculator(){
         if(floatingShown && windowManager!=null && floatingView!=null){
             try{windowManager.removeViewImmediate(floatingView);}catch(Exception ignored){}
@@ -641,19 +545,15 @@ public class MainActivity extends Activity {
         floatingView=null;
         restoreViewsToMainRoot();
     }
-
     void closeFloatingAndExit(){
         if(!floatingShown)return;
         closeFloatingCalculator();
         if(Build.VERSION.SDK_INT>=21)finishAndRemoveTask();
         else finish();
     }
-
     void restoreFullScreen(){
         if(!floatingShown)return;
-
         restoreRequested=true;
-
         try{
             Intent intent=new Intent(getApplicationContext(),MainActivity.class);
             intent.addFlags(
@@ -667,71 +567,53 @@ public class MainActivity extends Activity {
             restoreRequested=false;
         }
     }
-
     GradientDrawable makeRound(int color,int radius){
         GradientDrawable d=new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(radius);
         return d;
     }
-
     class MinimizeView extends View{
-
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-
         MinimizeView(){
             super(MainActivity.this);
         }
-
         protected void onDraw(Canvas c){
-
             float x=getWidth()/2f;
             float y=getHeight()/2f;
             float w=dp(19),h=dp(15);
-
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(dp(1.8f));
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setStrokeJoin(Paint.Join.ROUND);
             p.setColor(DARK);
-
             c.drawRoundRect(
                 new RectF(x-w/2,y-h/2,x+w/2,y+h/2),
                 dp(3),dp(3),p
             );
-
             c.drawLine(x+dp(1),y-dp(1),x+dp(7),y-dp(7),p);
             c.drawLine(x+dp(3),y-dp(7),x+dp(7),y-dp(7),p);
             c.drawLine(x+dp(7),y-dp(7),x+dp(7),y-dp(3),p);
-
             p.setStyle(Paint.Style.FILL);
             p.setColor(ORANGE);
             c.drawCircle(x+dp(10),y+dp(9),dp(2),p);
         }
     }
-
     class Signature extends View{
-
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-
         Signature(){
             super(MainActivity.this);
         }
-
         protected void onDraw(Canvas c){
-
             p.setTypeface(Typeface.create("sans-serif-medium",1));
             p.setTextAlign(Paint.Align.CENTER);
             p.setTextSize(dp(18));
-
             p.setShader(new LinearGradient(
                 0,0,getWidth(),getHeight(),
                 DEEP,Color.rgb(255,190,45),
                 Shader.TileMode.CLAMP
             ));
-
             Paint.FontMetrics f=p.getFontMetrics();
-
             c.drawText(
                 "MOJTABA",
                 getWidth()/2f,
@@ -740,69 +622,48 @@ public class MainActivity extends Activity {
             );
         }
     }
-
     class IconView extends View{
-
         boolean gear;
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-
         IconView(boolean g){
             super(MainActivity.this);
             gear=g;
         }
-
         protected void onDraw(Canvas c){
-
             float x=getWidth()/2f;
             float y=getHeight()/2f;
             float r=dp(13);
-
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(dp(2));
             p.setColor(DARK);
-
             if(gear){
-
                 Path a=new Path();
-
                 for(int i=0;i<48;i++){
-
                     double t=Math.PI*2*i/48;
-
                     float rr=i%6<3?r:r-dp(3);
-
                     float xx=x+(float)Math.cos(t)*rr;
                     float yy=y+(float)Math.sin(t)*rr;
-
                     if(i==0)a.moveTo(xx,yy);
                     else a.lineTo(xx,yy);
                 }
-
                 a.close();
-
                 c.drawPath(a,p);
                 c.drawCircle(x,y,dp(4),p);
-
             }else{
-
                 c.drawArc(
                     new RectF(x-r,y-r,x+r,y+r),
                     205,270,false,p
                 );
-
                 c.drawLine(
                     x-r-dp(3),y-r,
                     x-r,y-r+dp(6),p
                 );
             }
-
             p.setStyle(Paint.Style.FILL);
             p.setColor(ORANGE);
-
             c.drawCircle(x+r,y+r,dp(2.5f),p);
         }
     }
-
     String[][] standardKeys={
         {"AC","⌫","%","÷"},
         {"7","8","9","×"},
@@ -810,7 +671,6 @@ public class MainActivity extends Activity {
         {"1","2","3","+"},
         {"0",".","="}
     };
-
     String[][] engineeringKeys={
         {"sin","cos","tan","√"},
         {"ln","log","x²","π"},
@@ -820,30 +680,22 @@ public class MainActivity extends Activity {
         {"1","2","3","+"},
         {"0",".","="}
     };
-
     String[][] keys=standardKeys;
-
     class Keypad extends View{
-
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         Paint glowPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
         java.util.HashMap<String,Bitmap> photoGlassCache=new java.util.HashMap<>();
         Bitmap photoGlassAtlasCache;
         Paint photoGlassPaint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);
         String down="";
-
-        // مرکز هاله دقیقاً روی محل تماس انگشت قرار می‌گیرد
         float touchX=0f, touchY=0f;
         String activeKey="";
         boolean touching=false;
-
         Keypad(){
             super(MainActivity.this);
             setLayerType(LAYER_TYPE_SOFTWARE,null);
         }
-
         void beginTouchGlow(String key,float x,float y){
-
             down=key;
             activeKey=key;
             touchX=x;
@@ -851,65 +703,45 @@ public class MainActivity extends Activity {
             touching=true;
             invalidate();
         }
-
-        // کلید اولیه تا لحظه برداشتن انگشت قفل می‌ماند؛ فقط نور حرکت می‌کند.
         void moveTouchGlow(float x,float y){
-
             if(!touching)
                 return;
-
             touchX=x;
             touchY=y;
             activeKey=down;
             invalidate();
         }
-
         void endTouchGlow(){
-
             touching=false;
             down="";
             activeKey="";
             invalidate();
         }
-
-        // اگر انگشت در فاصله‌ی بین دو دکمه حرکت کند، نزدیک‌ترین دکمه را دنبال می‌کنیم
         String nearestKey(float x,float y){
-
             String exact=hit(x,y);
             if(!exact.isEmpty())
                 return exact;
-
             float best=Float.MAX_VALUE;
             String nearest="";
-
             for(int r=0;r<keys.length;r++){
                 for(int j=0;j<keys[r].length;j++){
-
                     RectF a=rect(r,j);
-
                     float cx=Math.max(a.left,Math.min(x,a.right));
                     float cy=Math.max(a.top,Math.min(y,a.bottom));
-
                     float dx=x-cx;
                     float dy=y-cy;
                     float distance=dx*dx+dy*dy;
-
                     if(distance<best){
                         best=distance;
                         nearest=keys[r][j];
                     }
                 }
             }
-
-            // فقط داخل محدوده صفحه‌کلید نور را به نزدیک‌ترین دکمه وصل می‌کنیم
             if(x<dp(5)||x>getWidth()-dp(5)||
                y<dp(2)||y>getHeight()-dp(2))
                 return "";
-
             return nearest;
         }
-
-        // نور کوچک روی خود دکمه لمس‌شده؛ شدت آن عمداً حفظ شده است.
         void drawTouchGlow(Canvas c,RectF keyRect,String key){
             if(!touching||down.isEmpty()||!down.equals(key))return;
             boolean equals=key.equals("=");
@@ -932,13 +764,9 @@ public class MainActivity extends Activity {
             glowPaint.setShader(null);
             c.restore();
         }
-
-        // نور پخش‌شونده‌ی بزرگ زیر انگشت، آزادانه روی کل صفحه‌کلید حرکت می‌کند.
         void drawFingerGlow(Canvas c,RectF board){
-
             if(!touching||down.isEmpty())
                 return;
-
             boolean equals=down.equals("=");
             int center=equals
                 ? Color.argb(72,255,255,255)
@@ -947,12 +775,10 @@ public class MainActivity extends Activity {
                 ? Color.argb(29,255,255,255)
                 : Color.argb(29,255,155,75);
             int edge=Color.argb(0,255,135,45);
-
             c.save();
             Path clip=new Path();
             clip.addRoundRect(board,dp(24),dp(24),Path.Direction.CW);
             c.clipPath(clip);
-
             glowPaint.reset();
             glowPaint.setAntiAlias(true);
             glowPaint.setDither(true);
@@ -964,62 +790,41 @@ public class MainActivity extends Activity {
             glowPaint.setShader(null);
             c.restore();
         }
-
         float weight(String s){
-
             return s.equals("0")?1.55f:
                 s.equals("=")?1.4f:1;
         }
-
         RectF rect(int r,int j){
-
             float total=0;
-
             for(String s:keys[r])
                 total+=weight(s);
-
             float x=dp(12);
-
             for(int i=0;i<j;i++)
                 x+=(getWidth()-dp(24))*weight(keys[r][i])/total;
-
             float w=(getWidth()-dp(24))*weight(keys[r][j])/total;
-
             float rh=(getHeight()-dp(24))/(float)keys.length;
-
             float d=Math.max(1,Math.min(w,rh)-dp(10));
-
             float cy=dp(6)+r*rh+rh/2;
-
             if(keys[r][j].equals("0")||keys[r][j].equals("="))
                 return new RectF(
                     x+dp(5),cy-d/2,
                     x+w-dp(5),cy+d/2
                 );
-
             return new RectF(
                 x+w/2-d/2,cy-d/2,
                 x+w/2+d/2,cy+d/2
             );
         }
-
         String hit(float x,float y){
-
             for(int r=0;r<keys.length;r++)
                 for(int j=0;j<keys[r].length;j++)
                     if(rect(r,j).contains(x,y))
                         return keys[r][j];
-
             return "";
         }
-
         boolean oper(String s){
             return "+−×÷".contains(s);
         }
-
-
-        // Compact transparent WebP sprite atlas extracted from the user's reference photo.
-        // Keeping one compressed atlas prevents source-file truncation during mobile copy/paste.
         String photoGlassAtlasData(){
             return joinPhotoChunks(new String[]{
                     "UklGRjBzAABXRUJQVlA4WAoAAAAQAAAAtwIA8wEAQUxQSJwKAAABR8KobSTJyXVn9n4ui42I2CiTPKHPcgkdeo0/jxwhJ8sXcpNmDZTCuG0jR7L773rC7Wy4d0RMAKAdwalke0wqvFM+Qmxpnqbm2Yn+mNT6hxpvaSv2+ocab2kr9vrdGi/k7YGK1DZAQYtYLCZNtiWA1CAGvpXyWi3aU3AkSZIUIc//vwzske0KRygR/YfCRpIkaRYt3XtRVYWhdG3b07a5vhgDZeY20DGVueHk/A+plpXN1q9nJEsR/WfYtm0Y+wO227wXZEuSpMiRFsSsJ+mYmZnF8P+ftENrU5lZdcKenoj+Q4IkN25DSsXYubPWAogIcPm9vX2/ZEEpVZKqFsSpti6oVRUJSrJPqN5a397R1K+36qoUl0qSEzpodz5+1dS66iAnJUwqiU9yQt+uH577mtrq+ltOKgmERyXxbmnzRBF66Q/Hk5mmbjzsV4qU31x6cyJBifEZnXYv8kLzBc1LXfhTxYkEJcZn1NcL/YxUX+NEghLiM5rOf7Fe6wSgkoRNvVFRTk0r+ClJtHLY0RgV5tSxK5GwpyRBunr87iZnVKDTzbvj1TQQEpQoLVL7w+1IMSrUaXT7oZ19mUhQYrRIl08ZUvFMT5fKl4kEJbY/0qIvUvuW6Y2JBCW2P5L2i2RgmRQmEpQI/0hlM+GmJOFyDqlkJhsKbUpB81BFKpvJugA2pVq62bnJkMpmcp3NtIaakkSr7Yt+6UhV5d1FezUSEpQoXKkPj+O5AXWPPhtUJCgxuFJ3o5kJsSOfDSrMlCTZ0E0pEwaVTYQypWDp5Ec2pQxhcj9OlgLIlCTZ7D2M58bUPdjNRBhT8ksnF4OZObHenSwFJCgRXNymPd4kKOFf3KY93iQowV/c5j3eJCihX9x4lzcJSuAXN+LlTZeSb6kPN97l3QrgUpJ4rXM/nsN1Zzs+FriU0u2PL1Pz4l/sdkqXUuPgW39mXqz75htwKQVL7euhiRlet31AghKoM6X+u+LFr9mcIkEJ15kCdadQUMJ1pkDdKRSUcJ0pVHeKBCVYZ8rcOQWWUrKljClD55RLyFJKd770Z2bGui87ni2lr+bGk6B04397ITxq/yfPgpLaO7YkKKmdIYOCktoZiSAoqZ0BDoKS2hwWEpTU5gyioKQ2oxwEJbU1MUBQUluDiAQltTXfUFDSztgEQUk705gEJe0MeRCUtDs7SFDS7kgCQUm7k44EJe0OUBCUtDuXSVDS7rgHQUl7UwQJStobTkBQ0t7MQ4KS9kYpEJS0N6GBoKS9wQ8EJe3NkyQoaW9MBUFJe9MvCEraG6pBUNLerA6CkrYRAAQlbZMFCEraBhYOlLTNQSAoaRuvQFDSNrVxoKRtGORASduMyYGSttGVAyVtEzEHStoGbQ6UtM3vFChpjQUwUHr7fuW/K8gxriD57woSk64gKChpd3bQpZT/riCbriD57wryUnAFyX9XkGvxyX9XEKArSP67guS/K8igK0j+u4LMuYLkvyvImitI/ruCjLmC5L8rSEK6goCgpG2yAEFJ28DCgZK2OQgEJW3jFQhK2qY2DpS0DYMcKGmbMTlQ0ja6cqDkayLOf1eQ/HcF2XYFyX9XkJh0BUFBSbuzgy6l/HcF2XQFyX9XkJeCK0j+u4Jci0/+u4IAXUHy3xUk/11BBl1B8t8VZM4VJP9dQdZcQfLfFWTMFST/XUES0hUEBCVtkwUIStoGFg6UtM1BIChpG69AUNI2tXGgpG0Y5EBJ24zJgZK20ZUDJV8Tcf67guS/K8i2K0j+u4LEpCsICkranR10KeW/K8imK0j+u4K8FFxB8t8V5Fp88t8VBOgKkv+uIPnvCjLoCpL/riBzriD57wqy5gqS/64gY64g+e8KkpCuICAoaZssQFDSNrBwoKRtDgJBSdt4BYKStqmNAyVtwyAHStpmTA6UtI2uHChpm4g5UNI2aHOgpG1+p0BJayyAgVLPvq4BbwO8HhQkVaOrbh4BQp9iKkIXECQjiW7dvC2s3m+tLJbhDAeSYUR30M/VzJPF6il3t7cLOOdGg2AgKR5dMYkJt6p5CVg9dV/fF3DeKqU2hAJJ+ehKSQR786WSB4bV89FBAeeXN5VUskAgCY4uZazLnHi7W8q7BRRUVYZzlzl1VxOSBOjyxLoNmQC0JTqgkU2kBT4ElOuZnZH1VFv8hyfWbcy8oiyJZNyFFVTirOt39zEkkn87bO1uUSOQK9ZNubtdiUfPGUGHga1tgN2Rc1RfVEtX077x7UWpJitVrJu6r+9r4tFTRn5aYqscKn6sLAxU/8cZ2Byxbm0ll7p49JQRy2xYfiesdAvZE+ADLQ3S8pSxbjkevf8P1PgrSThZ3LCXhRDd0oEaNUwf66Zar/6AX0ms1nNtPHDtVHLgRg1tePXrS/JoreezO8sjz04tB6hr0JJXb1pKOrKF169TzQHpGrTm1YuWQK9sPad9Sq3hXNgai0cIba6g6Fm6P3JlAvM31Wo4J7Z0A9qxNg/OkRMrV33cI/4CjIaT3A8Es2NtrxA+elSKBA6i/SA+w0nvB0LZsdZfV5ojfqbO/3HkubsvJoZTUM+/X9xd7pHsmEHMbzmaaurcKuYBkoFOFbVUZiUcO2YS8xvuXl28lZV6YGEgFawEY8dsbIzh7NXB24TJBw4G0sFKKHbMyMbsfXEDMHAwkA5WArFjVh4oHrg6Bk9GbQPEH9aOENHAdXswHni+eSo6BMXaESIWuFqgdGCc23pcjMqGx2luAECxloSIBK4aKPW3xZ3XuyfKWr/7OqcBAMVaEiISuGqgdOCjH345OFXW0sGXh/3InmJtCREIXC1QMn6wrZxuucDOnGJtCREHXD1QkjVfyNduEpg5xdoSIg64cqBka75wut0EO2uKtSZEGHDlQMnWfKGKu8mL1hRrTYgw4OqB0of3KHyHMcVaEyIOuM6/Qxdiu5x0a0yx1oSIAq4gKNmaLnx5OaHZlmLtCREEXEFQym/vFLZ+0mwp1p4QHQI35T7OzZZizQnxvK69s279TWbtwvELhfg+Hfv9Drfu0wV5XgT5/WW35kXEeB4a93wev+ahBXneL/P8yeDO+zV9PX3QmGfBPV/dIXBT/lDKs3DgEwXmtZHnB8GAq+gzHfpAQT4gdz4mDriKPtKDDxRYtyGk+e9xqjdi+5oNab2RQNV3Mn3NxrS+kxP19HzvQ1pPz6v6pWo4KaT1S92oF417H9N60RGuz78S0/r857froZy7rD+lA8rorvd3EqP1/ozMV2jWV51BOQjQ+qo25is261nvoBw4tZ41vWQL9/QDiMCWWj/A9G0R5BJZHNRrIQFbb/RaFMIXBMhecFEfiwJsndHHsg4hNGQBjCDAeoTWxtR6hKTFL/9d3v+/q/8KO34hP89n9LZ1o3znWaEgkfsM3VHERPBL3+B4razYk/cMn57MIiYCt55MDhmkrKez+l1ZJXv6pd+1X9gomVNOwxldvcQlibTEeomZzCmh4YyrPu3TWi3VTurTZlNOHVU98KnPB7sO64GnUqoe1P0X5MkzpZ1DxHT/BcWzwdzvRlM4VtqpSVj3uxHN/cU0h2OLc1HdX0w893PUHI4Ng7qfo4jun6s5HIvp/rniu1+5maDuV+6cdn+I57P78cS2//1PsFoFVlA4IG5oAADwGwKdASq4AvQBPjEWiUOiISERWLX0IAMEs7d3UuCqm+8Rfxrxi/m7T9AH8AnxRsv8N+Jv6AfwDVXX+V5MButa/4KObfV33/f/IT24OXfNr5/3v/I37r8F/nbMf6u/y35F/2P///+v7r/9z7bvm1/YP3b9wz9MP7f/hv3M/wH/////iN80H9N/tH+W/unvFft5/t/gr/ef2W9wT+Z/0700/aY/xn/f9gj+e/5j/0euz/5v8R8N39Z/2H/r/wfwLf0P+yf8H8//kA9cngov7x+E36E/zL6dfHP6X/nfkz+qXsf+RfcP7b8tv3C/zHVU",
@@ -1034,7 +839,6 @@ public class MainActivity extends Activity {
                     "tKRiVYk84GUm4UeI71M8V0zG0kI5Vr+3yjkSEMY0wOftC0LAwfchXE3/yAMhIz/bs33tWogc06z5a/H5481YfjVDbt4dyaTg5VJ3vxOi+llmoYiU6wqP+YUmeG+nRnK/BeJD90Pne2q/pFf/PTtecb5qYiO68dNTSIA5tA0W/69eRtoqXfI81nnjYH2tjLBp3DKZKzQYRUkG9v4ryqzc96SvuYhFyTC8PdDobUC3V/AN3z1yeKEGtbEWfxlVkWmF9yvEdORSPwsF7nb25U/X2Up4jCgRwv5Elpm25HP22RyeE4Ucg5jRx2hDmDrYuFquo0tOslxUFCSwHi5V1wYaajN676wuvKqeLP6LmvUl+ZTt4ixQR1VtOI72Fps+Dsd0fqYQtdHOPiglNZ2of6UTKbP555iuC52X5YkZEHSlNbs+zaNlZO6Cv/Zexr/KoDEAC1OzOaCyLuxACRtARzmq2mLw1kda77q6cmRW/VTMwZMbxydisxX1oJY1RMYV39xHHVo1Jl0DlO983LiLVz7cfWvZa7pL6iEib7tPY7Xj95JO6AOnPtoX8Z8lYK8NsjNVDkPoNHT9+gy/tIwV7lGCjaOmhe/Qrs27zorNLZ/ldQOSJqDEOTZTS+f2Efx1W/QRW0K2YmMwp/68wliLbI6tItgJpY1+nWLz4bVPUF+6tuoL3t/+Qn8YOMEz6DjYHOu78zNPXE7TCCRJSV+2+9/7PdNPkajBcc2Ati2D2Zz/hy9+N3/72H9xx5EY/XwtTzLpkiJT+w0Eezgmzv0qN8u6X2TY7h9E7PIGcPERec2R1qkUugz3t3xm3NIJ5k+tY+4O8jJ9069BgBE/bCu88F9+z61zGZSohf2xkV3JflYNvWtQhdPmYXaBm0ZJN9S4EJe6zCQ0Y/pr88NiD90VxVgQKSkj63FqdFnq2CF4ZpFSLeNESeHc7up/7N0mP4LNHK68CCkTKiJwxSSDGg2A3X2lSCkK+Ug/4eN9Y9HHT+duxfbupfxnNWOED1i/m0tD1Yt1gOr7BRS+gy+M0Yua5RtTPfROjtu7TRKDEgpEcqxBJFSiOk7phw+H3/6JQzY8dQaA/N3MfGucFBUAEuarlX6d7AsILq1snmlb9BhWzmZjkv/CTSWr7HgRla7i5xN1g1sSec9aTpVskis/AtDtJLdFdlwCPvDiK8P6Jv/Ew0aBt+3/3ekWe32dtukuP5jexjpjJlU6U+ASLsyRb6NRwFtixtEDG/i5GXIEyWmMBYb3iVOyTC7IqW06VjhHhJz16hB8S/A1aXg19c7++CaWkujC9op/2G9RiYD8M8S6CdQgBmX/TW0skJ0nsFN1EyQs/yHtpVfhKKAqkJoJUHgBAbn3ZpGC/XJujhjvj81qLBdy+Ymz4IdDUpcAAPxApGBantHgZwAyJKG8fYvQ6uDdbMaz11PtXzNqjRZRNg9UCD/bQq5vj+y1+kteWoAAyP3mtoIlrLhSL/u0SJQBK2Lw/8i2lRPMZQPLIh2Ddr5RrY5Al+MxWOtxxOlGS0SlHg4jQ6HAeU+vMxdL58hkSX9C8ZRIAIEYj5ApGGcG6H6bRpmP+pHC/VGnxt+4Wcsi3Bs6KN7l5U/KrvnVpWSAlN+9+4fR3Y87uDOYv4hnNiVbOGsrt4N6wTpoN36oLPsNvGgDy+nejCEVhitDFwEHSFlhfvy/cZY4XcnI3OXSDRURMH4v5tSGX/vAHX87jtW4pJDxO/2NU687TudpTYPbJZsHyRhBgkn55hWNKkUmTJrB3MTPa/e+iLW0W6z4Hh72wLmw6Ww719nBaCMOFMRZvRDd5Xyuu8E8YR6ARuFLOYhr4sQQdeFWq26at1l6b6iAuLTXsKDnl4dwyGUH5NJnHkG2oK/9Vu5MDXCFVoLb5R+v/Fc95lGp4siPDcA2ySuFzX0ZWsWaWc/vkp+/OyNUFD0Lt4YnSyzU/3zjm6V6d4tAsIZU9wWOXz2tkSY5bgfWFtcHFnvU50XIrypleUiDIdERLtVQ0feO99NQ6cVavNDvmmSMUM+mW+JaG3ymS13KiDZorVvLn04JNmKDitsboFC7wwWarsPFhViy9GOS4SMTgZZ6qrtlrDHo6H39RLIT4ieGSE7YZb1JfK6FjB8CFkgfdnF5PP7h1svXo2+z4/wWeH7VMPSwlI3j1OLzGraL8ds7WqVID6HLXvkKaGBMhW9VOiK7tPzLm4SmltSay7ww1L0Pv7aITd1mVD2cZGOdykpRMcK5zpAn3B0OIquvpDgF8VRQwI5Dcq2iqqPFzAaY2odYrksb0dJdN8qSyZWNMBqIPeN9+f21SfbcBgY60GsKv0B38UGiAsaADp3Z4ZWBGi5XIU+aTPLfuHGAXNkp6grG0Nz6IqPtT50HqCWKNb5Ec7p4jo43fkaqtLYAkiAAjTaGe5JZ4wBG1syXn6xt4Nb7HHiqixWjlPGdjzbymwSro+41ERWQES61DDwXhcOx84TTkeX/dKA1uUiT80BZBjJkvDqRw7W3oAfxvdpqeb65T6Y0krdGPqtnHem2nh5tYF5qysoSVYttbiyUAv1ahKtPeX73V7+rF0E/+JVOVGB55nbdYklHfplDUOBtgC19sa3MN/PTCr66CBD20KDd1NESrdN+K5ou7eblCPUVbwxtcRMfqK9gsSn95ri0fDV8fCUyWAOiaegi/m0j8DPKXj7d+Zi9vn+LKF3UwEs01/XsytTWMELqTNkcRGq2Ot/xwiS5BPSm36SElngCDGO6ceuvV/2NYsgl4KZI0B2PJOVWYJUbYdsaQMU1oAy2LlO+pZVTrnW5pRbRwQCvli2KoliuxNvz+dxe48Rwj5KeG1+OFwRg2T1DvjLaOn2zwjJeQ9dR2R98daXu6xBsvNOycVFwEPTF7d4JV7gdLadfOlhFj8VQBAFuc4kMwZKhwP3S9POB7W7plvdWzaDyoUjY0ncLSaGHTDz5Ve/Nlc5lW6dX1X2+Td2n0Io1NWFNJSHyr2RZ6b6uZI818svXzNa6CpaUu+KjhtsHrxN8DFK9cW6aam36mIBk/ZVcdqGSZNNKpCpY9yYY4Pf/YEPTy9FFdfYYeDC2TOC0SaKDeAT/UHMd8N3AdaN1chbieElZ8Tp2XIcSkiFXHtuT7TcjrtcpZrHK7czK+LVlW46+BWajRAz/wrZfBACuqHIJoaiqM1HjLPEATQuyey5YnDrdMtIDkBU7msK/AUMZtJOPl7cvyYzU4kbq+Y1r3j86N9zdPcnfEWWn2zxtzd3eYS6+zTGTqFClV6gS42P/RDUO2Tq0GBGhMzgmZdnaha6J7sISOe86hj/0YAAAAAAAAAAAAAAAAAAAAAAA"
             });
         }
-
         Bitmap photoGlassAtlas(){
             if(photoGlassAtlasCache!=null && !photoGlassAtlasCache.isRecycled())return photoGlassAtlasCache;
             try{
@@ -1045,7 +849,6 @@ public class MainActivity extends Activity {
                 return null;
             }
         }
-
         Bitmap photoGlassBitmap(String key){
             Bitmap cached=photoGlassCache.get(key);
             if(cached!=null && !cached.isRecycled())return cached;
@@ -1088,30 +891,21 @@ public class MainActivity extends Activity {
                 return null;
             }
         }
-
-        // Soft optical-glass rendering matched to the supplied reference:
-        // milky convex glass, broad curved reflections and a soft lavender contact shadow.
         void drawKeyGlass(Canvas c,RectF a,String key){
-
             final float w=a.width(), h=a.height();
             final float radius=h*.5f;
             final boolean orange=key.equals("=");
             final float d=getResources().getDisplayMetrics().density;
             Path shape=new Path();
             shape.addRoundRect(a,radius,radius,Path.Direction.CW);
-
-            // Soft contact shadow: broad and diffused, never metallic or hard-edged.
             p.reset();
             p.setAntiAlias(true);
             p.setColor(Color.WHITE);
             p.setShadowLayer(dp(8),dp(1),dp(4),Color.argb(76,74,78,105));
             c.drawRoundRect(new RectF(a.left+dp(1),a.top+dp(1),a.right-dp(1),a.bottom-dp(1)),radius,radius,p);
             p.clearShadowLayer();
-
             c.save();
             c.clipPath(shape);
-
-            // Milk-glass body. Keep the underlying key color; the orange equals key stays orange.
             if(!orange){
                 p.setStyle(Paint.Style.FILL);
                 p.setShader(new LinearGradient(a.left,a.top,a.left,a.bottom,
@@ -1132,16 +926,12 @@ public class MainActivity extends Activity {
                     },new float[]{0f,.34f,.72f,1f},Shader.TileMode.CLAMP));
                 c.drawRoundRect(a,radius,radius,p);
             }
-
-            // Soft convex shading around the perimeter gives the button a domed lens shape.
             p.setShader(new RadialGradient(a.left+w*.48f,a.top+h*.30f,Math.max(w,h)*.76f,
                 new int[]{Color.argb(0,35,42,65),Color.argb(0,35,42,65),
                     orange?Color.argb(0,75,20,0):Color.argb(24,83,91,125),
                     orange?Color.argb(74,110,35,0):Color.argb(74,94,101,137)},
                 new float[]{0f,.52f,.79f,1f},Shader.TileMode.CLAMP));
             c.drawRoundRect(a,radius,radius,p);
-
-            // Broad curved white reflection across the upper third (the defining glass cue).
             Path broad=new Path();
             broad.moveTo(a.left+dp(8),a.top+h*.25f);
             broad.cubicTo(a.left+w*.12f,a.top-dp(5),a.right-w*.12f,a.top-dp(5),a.right-dp(8),a.top+h*.25f);
@@ -1155,15 +945,11 @@ public class MainActivity extends Activity {
                     Color.argb(0,255,255,255)
                 },new float[]{0f,.30f,.72f,1f},Shader.TileMode.CLAMP));
             c.drawPath(broad,p);
-
-            // Small soft specular highlight near the upper-left, like a studio softbox.
             p.setShader(new RadialGradient(a.left+w*.22f,a.top+h*.16f,Math.max(dp(12),w*.27f),
                 new int[]{Color.argb(orange?190:210,255,255,255),
                     Color.argb(orange?88:112,255,255,255),Color.argb(0,255,255,255)},
                 new float[]{0f,.42f,1f},Shader.TileMode.CLAMP));
             c.drawOval(new RectF(a.left+dp(3),a.top+dp(2),a.left+w*.58f,a.top+h*.48f),p);
-
-            // Curved upper-left glint; intentionally partial, avoiding a chrome-like full ring.
             Path glint=new Path();
             glint.moveTo(a.left+dp(13),a.top+h*.20f);
             glint.cubicTo(a.left+dp(8),a.top+h*.02f,a.left+w*.28f,a.top+dp(3),a.left+w*.48f,a.top+dp(4));
@@ -1175,8 +961,6 @@ public class MainActivity extends Activity {
                 new int[]{Color.argb(190,255,255,255),Color.argb(248,255,255,255),Color.argb(40,255,255,255)},
                 null,Shader.TileMode.CLAMP));
             c.drawPath(glint,p);
-
-            // Subtle refractive rim: white outer edge and a very faint cool inner contour.
             p.setShader(null);
             p.setStrokeWidth(dp(1.25f));
             p.setColor(Color.argb(225,255,255,255));
@@ -1186,8 +970,6 @@ public class MainActivity extends Activity {
             p.setColor(orange?Color.argb(62,120,40,0):Color.argb(48,111,119,153));
             c.drawRoundRect(new RectF(a.left+dp(3.0f),a.top+dp(3.0f),a.right-dp(3.0f),a.bottom-dp(3.0f)),
                 Math.max(0,radius-dp(3)),Math.max(0,radius-dp(3)),p);
-
-            // A soft lower reflection creates thickness without a dark metallic bevel.
             Path lower=new Path();
             lower.moveTo(a.left+dp(15),a.bottom-dp(7));
             lower.cubicTo(a.left+w*.30f,a.bottom+dp(1),a.right-w*.30f,a.bottom+dp(1),a.right-dp(15),a.bottom-dp(7));
@@ -1196,22 +978,17 @@ public class MainActivity extends Activity {
                 new int[]{Color.argb(0,255,255,255),Color.argb(150,255,255,255),Color.argb(0,255,255,255)},
                 null,Shader.TileMode.CLAMP));
             c.drawPath(lower,p);
-
             c.restore();
             p.setShader(null);
             p.clearShadowLayer();
             p.setStyle(Paint.Style.FILL);
         }
-
         protected void onDraw(Canvas c){
-
             RectF board=new RectF(
                 dp(5),dp(2),
                 getWidth()-dp(5),
                 getHeight()-dp(2)
             );
-
-            // A softly illuminated pearl/lavender glass tray, matching the reference image.
             p.reset();
             p.setAntiAlias(true);
             p.setDither(true);
@@ -1219,14 +996,11 @@ public class MainActivity extends Activity {
             p.setShadowLayer(dp(13),0,dp(5),Color.argb(52,91,91,128));
             c.drawRoundRect(board,dp(27),dp(27),p);
             p.clearShadowLayer();
-
             p.setShader(new LinearGradient(0,board.top,0,board.bottom,
                 new int[]{Color.rgb(255,255,255),Color.rgb(247,247,253),Color.rgb(235,235,246)},
                 new float[]{0f,.52f,1f},Shader.TileMode.CLAMP));
             c.drawRoundRect(board,dp(27),dp(27),p);
             p.setShader(null);
-
-            // Soft white outer highlight and faint lavender inner edge, not a metallic frame.
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(dp(2.0f));
             p.setColor(Color.argb(238,255,255,255));
@@ -1237,47 +1011,32 @@ public class MainActivity extends Activity {
             c.drawRoundRect(new RectF(board.left+dp(3.5f),board.top+dp(3.5f),board.right-dp(3.5f),board.bottom-dp(3.5f)),
                 dp(23.5f),dp(23.5f),p);
             p.setStyle(Paint.Style.FILL);
-
             drawFingerGlow(c,board);
-
             for(int pass=0;pass<6;pass++){
-
                 for(int r=0;r<keys.length;r++){
-
                     for(int j=0;j<keys[r].length;j++){
-
                         String s=keys[r][j];
                         RectF a=rect(r,j);
-
-                        // In standard light mode, use the real button artwork extracted
-                        // from the supplied reference instead of approximating glass in Canvas.
                         if(usePhotoGlass()){
                             if(pass==4)drawPhotoGlassKey(c,a,s);
                             else if(pass==5)drawTouchGlow(c,a,s);
                             continue;
                         }
-
                         p.reset();
                         p.setAntiAlias(true);
                         p.setStyle(Paint.Style.FILL);
-
                         if(pass==0){
-
                             p.setColor(BUTTON);
                             p.setShadowLayer(
                                 dp(9),dp(1),dp(4),
                                 Color.argb(88,91,91,128)
                             );
-
                         }else if(pass==1){
-
                             p.setColor(BUTTON);
                             p.setShadowLayer(
                                 dp(5),-dp(1),-dp(1),Color.argb(170,255,255,255)
                             );
-
                         }else if(pass==2){
-
                             if(s.equals("="))
                                 p.setShader(new LinearGradient(
                                     a.left,a.top,a.left,a.bottom,
@@ -1287,20 +1046,14 @@ public class MainActivity extends Activity {
                                 ));
                             else
                                 p.setColor(BUTTON);
-
                         }else if(pass==3){
-
                             p.setStyle(Paint.Style.STROKE);
                             p.setStrokeWidth(dp(1));
                             p.setColor(Color.argb(92,150,153,184));
-
                         }else if(pass==4){
-
                             drawKeyGlass(c,a,s);
                             continue;
-
                         }else{
-
                             drawTouchGlow(c,a,s);
                             p.setShader(null);
                             p.clearShadowLayer();
@@ -1308,28 +1061,20 @@ public class MainActivity extends Activity {
                             p.setTypeface(
                                 Typeface.create("sans-serif-medium",0)
                             );
-
                             float size=a.height()*.40f;
-
                             if(s.matches("[0-9]"))
                                 size=a.height()*.70f;
-
                             if(s.equals("."))
                                 size=a.height()*.90f;
-
                             if(s.equals("="))
                                 size=a.height()*.58f;
-
                             if(s.equals("sin")||s.equals("cos")||s.equals("tan")||
                                s.equals("ln")||s.equals("log")||s.equals("x²")||
                                s.equals("π")||s.equals("√"))
                                 size=a.height()*.34f;
-
                             if(oper(s))
                                 size=a.height()*.73f;
-
                             p.setTextSize(size);
-
                             if(s.equals("=")){
                                 p.setColor(Color.WHITE);
                                 p.setShadowLayer(dp(1.2f),0,dp(1),Color.argb(90,130,45,0));
@@ -1341,19 +1086,15 @@ public class MainActivity extends Activity {
                                 ));
                             else
                                 p.setColor(DARK);
-
                             Paint.FontMetrics f=p.getFontMetrics();
-
                             c.drawText(
                                 s,a.centerX(),
                                 a.centerY()-(f.ascent+f.descent)/2,
                                 p
                             );
                             p.clearShadowLayer();
-
                             continue;
                         }
-
                         c.drawRoundRect(
                             a,a.height()/2,a.height()/2,p
                         );
@@ -1361,108 +1102,78 @@ public class MainActivity extends Activity {
                 }
             }
         }
-
         public boolean onTouchEvent(MotionEvent e){
-
             int action=e.getActionMasked();
             float x=e.getX();
             float y=e.getY();
-
             if(action==MotionEvent.ACTION_DOWN){
                 String key=hit(x,y);
                 if(!key.isEmpty())
                     beginTouchGlow(key,x,y);
                 return true;
             }
-
             if(action==MotionEvent.ACTION_MOVE){
                 if(touching)
                     moveTouchGlow(x,y);
                 return true;
             }
-
             if(action==MotionEvent.ACTION_UP){
                 if(touching&&!down.isEmpty())
                     press(down);
                 endTouchGlow();
                 return true;
             }
-
             if(action==MotionEvent.ACTION_CANCEL){
                 endTouchGlow();
                 return true;
             }
-
             return true;
         }
-
     }
-
     void update(){
-
         String text=expression+input;
-
         if(text.isEmpty())
             text="0";
-
         display.setText(text);
-
         display.setTextSize(text.length()>24?30:42);
-
         scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
-
     double calc(double a,double b,String o){
-
         if(o.equals("+"))return a+b;
         if(o.equals("−"))return a-b;
         if(o.equals("×"))return a*b;
         if(o.equals("÷"))return b==0?Double.NaN:a/b;
-
         return b;
     }
-
     String fmt(double n){
-
         if(Double.isNaN(n)||Double.isInfinite(n))
             return "خطا";
-
         return BigDecimal.valueOf(n)
             .stripTrailingZeros()
             .toPlainString();
     }
-
     void press(String k){
-
         try{
-
             if(k.equals("AC")){
-
                 input="0";
                 expression="";
                 op="";
                 first=0;
                 newInput=false;
                 finished=false;
-
             }else if(k.equals("π")){
-
                 input=fmt(Math.PI);
                 expression="π = ";
                 op="";
                 first=0;
                 newInput=true;
                 finished=true;
-
             }else if(k.equals("sin")||k.equals("cos")||k.equals("tan")||
                      k.equals("√")||k.equals("ln")||k.equals("log")||
                      k.equals("x²")){
-
                 if(input.equals("خطا"))return;
-
                 double value=Double.parseDouble(input);
                 double result=value;
-
                 if(k.equals("sin")) result=Math.sin(Math.toRadians(value));
                 else if(k.equals("cos")) result=Math.cos(Math.toRadians(value));
                 else if(k.equals("tan")) result=Math.tan(Math.toRadians(value));
@@ -1470,7 +1181,6 @@ public class MainActivity extends Activity {
                 else if(k.equals("ln")) result=value<=0?Double.NaN:Math.log(value);
                 else if(k.equals("log")) result=value<=0?Double.NaN:Math.log10(value);
                 else if(k.equals("x²")) result=value*value;
-
                 if(Double.isNaN(result)||Double.isInfinite(result)){
                     input="خطا";
                     expression="";
@@ -1486,157 +1196,106 @@ public class MainActivity extends Activity {
                     newInput=true;
                     finished=true;
                 }
-
             }else if(k.equals("⌫")){
-
                 if(finished||input.equals("خطا")){
-
                     input="0";
                     expression="";
                     op="";
                     first=0;
                     newInput=false;
                     finished=false;
-
                 }else if(newInput){
-
-                    // بازگشت به عدد قبلی
                     input=fmt(first);
                     expression="";
                     op="";
                     newInput=false;
-
                 }else{
-
                     if(input.length()>1)
                         input=input.substring(0,input.length()-1);
                     else
                         input="0";
                 }
-
             }else if(k.matches("[0-9]")||k.equals(".")){
-
                 if(finished||input.equals("خطا")){
-
                     expression="";
                     op="";
                     input="0";
                     newInput=false;
                     finished=false;
                 }
-
                 if(newInput){
-
                     input=k.equals(".")?"0.":k;
                     newInput=false;
-
                 }else if(input.equals("0")){
-
                     input=k.equals(".")?"0.":k;
-
                 }else if(k.equals(".")&&!input.contains(".")){
-
                     input+=".";
-
                 }else if(!k.equals(".")){
-
                     input+=k;
                 }
-
             }else if(k.equals("%")){
-
                 if(!input.isEmpty()&&!newInput){
                     input=fmt(Double.parseDouble(input)/100);
                 }
-
             }else if(k.equals("=")){
-
                 if(!op.isEmpty()&&!newInput&&!input.isEmpty()){
-
                     String full=expression+input;
-
                     input=fmt(
                         calc(first,Double.parseDouble(input),op)
                     );
-
                     history.add(full+" = "+input);
-
                     expression=full+" = ";
                     op="";
                     newInput=true;
                     finished=true;
                 }
-
             }else{
-
                 if(finished){
-
                     expression="";
                     op="";
                     finished=false;
                     newInput=false;
                 }
-
                 if(newInput&&!op.isEmpty()){
-
-                    // تغییر عملگر بدون تکرار عدد قبلی
                     if(expression.length()>=3)
                         expression=expression.substring(
                             0,expression.length()-3
                         );
-
                     expression+=k+" ";
-
                 }else{
-
                     if(input.isEmpty())
                         return;
-
                     double n=Double.parseDouble(input);
-
                     first=op.isEmpty()?n:calc(first,n,op);
-
                     if(Double.isNaN(first)||Double.isInfinite(first)){
-
                         input="خطا";
                         expression="";
                         op="";
                         newInput=false;
-
                         update();
                         return;
                     }
-
                     expression+=input+" "+k+" ";
                 }
-
                 op=k;
-
-                // ورودی جدید خالی می‌شود
                 input="";
                 newInput=true;
             }
-
         }catch(Exception ignored){}
-
         update();
     }
-
     void styleDialog(AlertDialog d){
         GradientDrawable bg=new GradientDrawable();
         bg.setColor(BG);
         bg.setCornerRadius(dp(24));
         if(d.getWindow()!=null)d.getWindow().setBackgroundDrawable(bg);
-
         TextView title=d.findViewById(getResources().getIdentifier(
             "alertTitle","id","android"));
         if(title!=null)title.setTextColor(DARK);
-
         if(d.getButton(AlertDialog.BUTTON_NEGATIVE)!=null)
             d.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(DEEP);
         if(d.getButton(AlertDialog.BUTTON_POSITIVE)!=null)
             d.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(DEEP);
-
         ListView list=d.getListView();
         if(list!=null){
             list.setBackgroundColor(BUTTON);
@@ -1649,40 +1308,31 @@ public class MainActivity extends Activity {
             }
         }
     }
-
     void showHistory(){
-
         String[] a=history.toArray(new String[0]);
-
         AlertDialog d=new AlertDialog.Builder(this)
             .setTitle("تاریخچه")
             .setItems(a,(dialog,i)->{
-
                 input=a[i].substring(
                     a[i].lastIndexOf(" = ")+3
                 );
-
                 expression="";
                 op="";
                 newInput=true;
                 finished=true;
-
                 update();
             })
             .setNegativeButton("بستن",null)
             .create();
-
         d.setOnShowListener(x->styleDialog(d));
         d.show();
     }
-
     void showSettings(){
         String[] items={
             darkMode?"حالت شب: روشن ✓":"حالت شب: خاموش",
             "پاک کردن تاریخچه",
             "درباره برنامه"
         };
-
         android.widget.ArrayAdapter<String> adapter=
             new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,items){
                 @Override
@@ -1695,7 +1345,6 @@ public class MainActivity extends Activity {
                     return tv;
                 }
             };
-
         AlertDialog d=new AlertDialog.Builder(this)
             .setTitle("تنظیمات")
             .setAdapter(adapter,(dialog,i)->{
@@ -1729,50 +1378,35 @@ public class MainActivity extends Activity {
         }
         d.show();
     }
-
     void switchPage(boolean next){
-
         if(ai==next)return;
-
         ai=next;
         getSharedPreferences("calculator_settings",MODE_PRIVATE).edit().putBoolean("last_ai_page",ai).apply();
-
         View from=next?calculator:ink;
         View to=next?ink:calculator;
-
         float sign=next?1f:-1f;
-
         to.setVisibility(View.VISIBLE);
-
         to.setPivotX(next?0:pages.getWidth());
         to.setPivotY(pages.getHeight()/2f);
         to.setRotationY(-sign*90);
-
         from.animate().cancel();
         to.animate().cancel();
-
         from.setPivotX(next?pages.getWidth():0);
         from.setPivotY(pages.getHeight()/2f);
-
         from.animate()
             .rotationY(sign*90)
             .setDuration(220)
             .setInterpolator(new AccelerateInterpolator())
             .withEndAction(()->{
-
                 from.setVisibility(View.GONE);
-
                 to.animate()
                     .rotationY(0)
                     .setDuration(240)
                     .setInterpolator(new DecelerateInterpolator())
                     .start();
-
             }).start();
-
         bar.animateTo(next);
     }
-
     class RestoreWindowIcon extends View{
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         RestoreWindowIcon(){super(MainActivity.this);}
@@ -1791,7 +1425,6 @@ public class MainActivity extends Activity {
             paint.setStyle(Paint.Style.FILL);
         }
     }
-
     class ResizeHandle extends View{
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         ResizeHandle(){super(MainActivity.this);setBackgroundColor(Color.TRANSPARENT);}
@@ -1807,28 +1440,21 @@ public class MainActivity extends Activity {
             }
         }
     }
-
     class SwitchBar extends View{
-
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         Paint glowPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
-
         float pos=0;
         float touchX=0,touchY=0;
         int downSegment=-1;
         boolean touching=false;
         ValueAnimator anim;
-
         SwitchBar(){
             super(MainActivity.this);
             setLayerType(LAYER_TYPE_SOFTWARE,null);
         }
-
         void animateTo(boolean next){
-
             if(anim!=null)
                 anim.cancel();
-
             anim=ValueAnimator.ofFloat(pos,next?1:0);
             anim.setDuration(220);
             anim.addUpdateListener(a->{
@@ -1837,20 +1463,15 @@ public class MainActivity extends Activity {
             });
             anim.start();
         }
-
         protected void onDraw(Canvas c){
-
             float w=getWidth();
             float h=getHeight();
             float half=w/2f;
-
             p.setShader(null);
             p.clearShadowLayer();
             p.setStyle(Paint.Style.FILL);
             p.setColor(darkMode?Color.rgb(8,8,10):Color.rgb(239,230,215));
             c.drawRoundRect(new RectF(0,0,w,h),h/2,h/2,p);
-
-            // نور لمسی پشت شیشه باقی می‌ماند.
             if(touching){
                 c.save();
                 Path clip=new Path();
@@ -1868,15 +1489,11 @@ public class MainActivity extends Activity {
                 glowPaint.setShader(null);
                 c.restore();
             }
-
-            // سطح انتخاب‌شده؛ اندازه و حرکت قبلی آن دست‌نخورده است.
             p.setColor(darkMode?Color.rgb(66,49,38):Color.rgb(255,225,190));
             c.drawRoundRect(
                 new RectF(pos*half+dp(4),dp(4),
                     (pos+1)*half-dp(4),h-dp(4)),
                 h/2,h/2,p);
-
-            // آیکون‌ها و نوشته‌ها روی شیشه قرار می‌گیرند تا کاملاً خوانا بمانند.
             p.setShader(null);
             p.clearShadowLayer();
             p.setStyle(Paint.Style.FILL);
@@ -1892,12 +1509,9 @@ public class MainActivity extends Activity {
             p.setColor(pos>=.5f ? (darkMode?Color.WHITE:DARK) : (darkMode?Color.rgb(145,153,166):Color.rgb(125,120,112)));
             c.drawText("✦",half*1.5f,h*.40f,p);
         }
-
         public boolean onTouchEvent(MotionEvent e){
-
             int action=e.getActionMasked();
             float x=e.getX(),y=e.getY();
-
             if(action==MotionEvent.ACTION_DOWN){
                 downSegment=x>getWidth()/2f?1:0;
                 touching=true;
@@ -1906,7 +1520,6 @@ public class MainActivity extends Activity {
                 invalidate();
                 return true;
             }
-
             if(action==MotionEvent.ACTION_MOVE){
                 if(touching){
                     touchX=x;
@@ -1915,7 +1528,6 @@ public class MainActivity extends Activity {
                 }
                 return true;
             }
-
             if(action==MotionEvent.ACTION_UP){
                 if(touching&&downSegment>=0)
                     switchPage(downSegment==1);
@@ -1924,326 +1536,210 @@ public class MainActivity extends Activity {
                 invalidate();
                 return true;
             }
-
             if(action==MotionEvent.ACTION_CANCEL){
                 touching=false;
                 downSegment=-1;
                 invalidate();
                 return true;
             }
-
             return true;
         }
     }
-
     class MathParser{
-
         String s;
         int pos=0;
-
         MathParser(String value){
-
             s=value
                 .replace("×","*")
                 .replace("÷","/")
                 .replace("−","-")
                 .replace(" ","");
         }
-
         double parse(){
-
             double v=expression();
-
             if(pos<s.length())
                 throw new RuntimeException();
-
             return v;
         }
-
         double expression(){
-
             double v=term();
-
             while(pos<s.length()){
-
                 char c=s.charAt(pos);
-
                 if(c!='+'&&c!='-')
                     break;
-
                 pos++;
-
                 double b=term();
-
                 v=c=='+'?v+b:v-b;
             }
-
             return v;
         }
-
         double term(){
-
             double v=factor();
-
             while(pos<s.length()){
-
                 char c=s.charAt(pos);
-
                 if(c!='*'&&c!='/')
                     break;
-
                 pos++;
-
                 double b=factor();
-
                 if(c=='/'&&b==0)
                     throw new ArithmeticException();
-
                 v=c=='*'?v*b:v/b;
             }
-
             return v;
         }
-
         double factor(){
-
             if(pos<s.length()&&s.charAt(pos)=='+'){
                 pos++;
                 return factor();
             }
-
             if(pos<s.length()&&s.charAt(pos)=='-'){
                 pos++;
                 return -factor();
             }
-
             if(pos<s.length()&&s.charAt(pos)=='('){
-
                 pos++;
-
                 double v=expression();
-
                 if(pos>=s.length()||s.charAt(pos)!=')')
                     throw new RuntimeException();
-
                 pos++;
-
                 return v;
             }
-
             int start=pos;
             boolean dot=false;
-
             while(pos<s.length()){
-
                 char c=s.charAt(pos);
-
                 if(c>='0'&&c<='9'){
                     pos++;
                     continue;
                 }
-
                 if(c=='.'&&!dot){
                     dot=true;
                     pos++;
                     continue;
                 }
-
                 break;
             }
-
             if(start==pos)
                 throw new RuntimeException();
-
             return Double.parseDouble(s.substring(start,pos));
         }
     }
-
     class InkPage extends LinearLayout{
-
         ArrayList<Path> strokes=new ArrayList<>();
         ArrayList<Boolean> erasers=new ArrayList<>();
-
         ArrayList<Ink.Stroke> inkStrokes=new ArrayList<>();
         ArrayList<Ink.Stroke> redoInk=new ArrayList<>();
-
         ArrayList<Path> redoStrokes=new ArrayList<>();
         ArrayList<Boolean> redoErasers=new ArrayList<>();
-
         ArrayList<Integer> actions=new ArrayList<>();
-
         ArrayList<ArrayList<Path>> savedPaths=new ArrayList<>();
         ArrayList<ArrayList<Boolean>> savedErasers=new ArrayList<>();
         ArrayList<ArrayList<Ink.Stroke>> savedInk=new ArrayList<>();
-
         ArrayList<String> savedExpressions=new ArrayList<>();
         ArrayList<String> savedAnswers=new ArrayList<>();
-
-        // تاریخچه Undo/Redo محاسبات ثبت‌شده
         ArrayList<String> redoSavedExpressions=new ArrayList<>();
         ArrayList<String> redoSavedAnswers=new ArrayList<>();
-
         Path current;
         Ink.Stroke.Builder currentInk;
         ArrayList<Ink.Point> currentPoints;
-
         boolean erase=false;
         boolean modelReady=false;
         boolean recognizing=false;
         boolean pageFullShown=false;
-
         boolean liveResultVisible=false;
-
         String liveExpression="";
         String liveAnswer="";
-
         int recognitionGeneration=0;
-
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-
         View paper;
-
         DigitalInkRecognitionModel model;
         DigitalInkRecognizer recognizer;
-
         Handler handler=new Handler(Looper.getMainLooper());
-
         Runnable recognizeRunnable;
         Runnable writeRunnable;
-
-        // وضعیت انیمیشن انتقال
         boolean animating=false;
-
         float animationProgress=0;
         float animationStartY=dp(100);
-
         String animationExpression="";
         String animationAnswer="";
-
         ValueAnimator transferAnimator;
-
         InkPage(){
-
             super(MainActivity.this);
-
             setOrientation(VERTICAL);
             setBackgroundColor(BG);
-
             initializeRecognition();
-
             TextView title=new TextView(MainActivity.this);
-
             title.setText("✦  AI");
             title.setTextColor(DARK);
             title.setTextSize(23);
             title.setGravity(Gravity.CENTER);
-
             addView(title,new LayoutParams(-1,dp(58)));
-
             paper=new View(MainActivity.this){
-
                 protected void onDraw(Canvas c){
-
                     c.drawColor(BG);
-
                     p.setStyle(Paint.Style.STROKE);
                     p.setStrokeWidth(dp(1));
                     p.setColor(Color.rgb(210,220,235));
-
                     for(int y=dp(35);y<getHeight();y+=dp(35))
                         c.drawLine(0,y,getWidth(),y,p);
-
                     int layer=c.saveLayer(
                         0,0,getWidth(),getHeight(),null
                     );
-
-                    // هنگام انیمیشن، دست‌نوشته به سمت بالا حرکت می‌کند
                     c.save();
-
                     if(animating){
-
                         float move=animationProgress*
                             Math.max(0,animationStartY-dp(28));
-
                         c.translate(0,-move);
-
                         p.setAlpha(
                             (int)(255*(1-animationProgress))
                         );
                     }else{
-
                         p.setAlpha(255);
                     }
-
                     for(int i=0;i<strokes.size();i++){
-
                         p.setStrokeCap(Paint.Cap.ROUND);
                         p.setStrokeWidth(
                             dp(erasers.get(i)?24:2.5f)
                         );
-
                         p.setColor(DARK);
-
                         p.setXfermode(
                             erasers.get(i)?
                             new PorterDuffXfermode(PorterDuff.Mode.CLEAR):
                             null
                         );
-
                         c.drawPath(strokes.get(i),p);
                     }
-
                     if(current!=null){
-
                         p.setStrokeCap(Paint.Cap.ROUND);
                         p.setStrokeWidth(dp(erase?24:2.5f));
-
                         p.setXfermode(
                             erase?
                             new PorterDuffXfermode(PorterDuff.Mode.CLEAR):
                             null
                         );
-
                         c.drawPath(current,p);
                     }
-
                     p.setXfermode(null);
                     p.setAlpha(255);
-
                     c.restore();
-
                     c.restoreToCount(layer);
-
                     if(animating){
-
                         drawTransferResult(c);
-
                     }else{
-
                         drawLiveResult(c);
                     }
-
                     drawSavedRows(c);
                 }
-
                 void drawLiveResult(Canvas c){
-
                     if(!liveResultVisible||strokes.isEmpty())
                         return;
-
                     RectF bounds=new RectF();
-
                     boolean found=false;
-
                     for(int i=0;i<strokes.size();i++){
-
                         if(erasers.get(i))
                             continue;
-
                         RectF r=new RectF();
-
                         strokes.get(i).computeBounds(r,true);
-
                         if(!found){
                             bounds.set(r);
                             found=true;
@@ -2251,470 +1747,390 @@ public class MainActivity extends Activity {
                             bounds.union(r);
                         }
                     }
-
                     if(!found)
                         return;
-
                     p.setXfermode(null);
                     p.setAlpha(255);
                     p.setStyle(Paint.Style.FILL);
-
                     p.setTypeface(
                         Typeface.create("sans-serif-medium",1)
                     );
-
                     p.setTextAlign(Paint.Align.LEFT);
                     p.setTextSize(dp(22));
                     p.setColor(ORANGE);
-
                     String result="= "+liveAnswer;
-
                     float x=bounds.right+dp(12);
                     float y=bounds.centerY();
-
                     float textWidth=p.measureText(result);
-
                     if(x+textWidth>getWidth()-dp(8)){
-
                         x=Math.max(dp(10),bounds.left);
                         y=bounds.bottom+dp(25);
                     }
-
                     if(y>getHeight()-dp(8))
                         y=Math.max(dp(25),bounds.centerY());
-
                     Paint.FontMetrics fm=p.getFontMetrics();
-
                     y-=(fm.ascent+fm.descent)/2;
-
                     c.drawText(result,x,y,p);
                 }
-
-                // نمایش متن دیجیتالی در مسیر انتقال به دفتر
                 void drawTransferResult(Canvas c){
-
                     if(!animating)
                         return;
-
                     p.setXfermode(null);
                     p.setAlpha(255);
                     p.setStyle(Paint.Style.FILL);
-
                     p.setTypeface(
                         Typeface.create("sans-serif-medium",1)
                     );
-
                     p.setTextAlign(Paint.Align.LEFT);
                     p.setTextSize(dp(22));
-
                     float progress=animationProgress;
-
                     float startY=animationStartY;
                     float endY=dp(28);
-
                     float y=startY+(endY-startY)*progress;
-
                     float x=dp(10);
-
                     String answer=" = "+animationAnswer;
-
                     float total=p.measureText(animationExpression)+
                         p.measureText(answer);
-
                     float available=getWidth()-dp(20);
-
                     float scale=1f;
-
                     if(total>available)
                         scale=available/total;
-
                     c.save();
-
                     c.translate(x,y);
                     c.scale(scale,1f);
-
                     p.setColor(DARK);
-
                     c.drawText(animationExpression,0,0,p);
-
                     float answerX=p.measureText(animationExpression);
-
                     p.setColor(ORANGE);
-
                     c.drawText(answer,answerX,0,p);
-
                     c.restore();
                 }
-
                 void drawSavedRows(Canvas c){
-
                     if(savedExpressions.isEmpty())
                         return;
-
                     p.setXfermode(null);
                     p.setAlpha(255);
                     p.setStyle(Paint.Style.FILL);
-
                     p.setTypeface(
                         Typeface.create("sans-serif-medium",1)
                     );
-
                     p.setTextAlign(Paint.Align.LEFT);
-
                     float available=getWidth()-dp(20);
                     float textSize=dp(23);
-
                     for(int i=0;i<savedExpressions.size();i++){
-
                         String expression=savedExpressions.get(i);
                         String answer="= "+savedAnswers.get(i);
-
                         float baseline=dp(28)+i*dp(35);
-
                         p.setTextSize(textSize);
-
                         float total=p.measureText(expression)+
                             dp(8)+p.measureText(answer);
-
                         float scale=1f;
-
                         if(total>available)
                             scale=available/total;
-
                         c.save();
-
                         c.translate(dp(10),0);
                         c.scale(scale,1f);
-
                         p.setColor(DARK);
-
                         c.drawText(expression,0,baseline,p);
-
                         float x=p.measureText(expression)+dp(8);
-
                         p.setColor(ORANGE);
-
                         c.drawText(answer,x,baseline,p);
-
                         c.restore();
                     }
                 }
-
                 public boolean onTouchEvent(MotionEvent e){
-
                     int a=e.getActionMasked();
-
                     if(a==MotionEvent.ACTION_DOWN){
-
-                        // اگر انیمیشن در حال اجراست، نتیجه را ثبت کن
                         if(animating)
                             finishTransferAnimation();
-
                         if(liveResultVisible)
                             saveLiveResultImmediately();
-
                         recognitionGeneration++;
-
                         if(recognizeRunnable!=null)
                             handler.removeCallbacks(recognizeRunnable);
-
                         recognizing=false;
-
                         current=new Path();
                         current.moveTo(e.getX(),e.getY());
-
                         currentPoints=new ArrayList<>();
                         currentInk=Ink.Stroke.builder();
-
                         addInkPoint(e);
                     }
-
                     else if(a==MotionEvent.ACTION_MOVE&&current!=null){
-
                         for(int i=0;i<e.getHistorySize();i++){
-
                             float x=e.getHistoricalX(i);
                             float y=e.getHistoricalY(i);
-
                             current.lineTo(x,y);
-
                             addInkPoint(
                                 x,y,e.getHistoricalEventTime(i)
                             );
                         }
-
                         current.lineTo(e.getX(),e.getY());
-
                         addInkPoint(e);
                     }
-
                     else if(a==MotionEvent.ACTION_UP&&current!=null){
-
                         current.lineTo(e.getX(),e.getY());
-
                         addInkPoint(e);
-
                         strokes.add(current);
                         erasers.add(erase);
-
                         if(!erase&&currentInk!=null){
-
                             inkStrokes.add(currentInk.build());
-
                         }else{
-
                             inkStrokes.add(null);
                         }
-
                         actions.add(0);
-
                         savedPaths.add(null);
                         savedErasers.add(null);
                         savedInk.add(null);
-
                         redoStrokes.clear();
                         redoErasers.clear();
                         redoInk.clear();
-
                         current=null;
                         currentInk=null;
-
                         if(!erase)
                             scheduleRecognition();
                     }
-
                     else if(a==MotionEvent.ACTION_CANCEL){
-
                         current=null;
                         currentInk=null;
                     }
-
                     invalidate();
-
                     return true;
                 }
-
                 void addInkPoint(MotionEvent e){
-
                     addInkPoint(
                         e.getX(),e.getY(),e.getEventTime()
                     );
                 }
-
                 void addInkPoint(float x,float y,long time){
-
                     if(currentInk!=null)
                         currentInk.addPoint(
                             Ink.Point.create(x,y,time)
                         );
                 }
             };
-
             addView(paper,new LayoutParams(-1,0,1));
-
             LinearLayout tools=new LinearLayout(MainActivity.this);
-
             tools.setGravity(Gravity.CENTER);
             tools.setBackgroundColor(BG);
-
             ToolIcon eraser=new ToolIcon(true);
             ToolIcon pencil=new ToolIcon(false);
-
             eraser.setOnClickListener(v->{
-
                 if(animating)
                     finishTransferAnimation();
-
                 if(liveResultVisible)
                     saveLiveResultImmediately();
-
                 if(!strokes.isEmpty()){
-
                     actions.add(1);
-
                     savedPaths.add(new ArrayList<>(strokes));
                     savedErasers.add(new ArrayList<>(erasers));
                     savedInk.add(new ArrayList<>(inkStrokes));
-
                     strokes.clear();
                     erasers.clear();
                     inkStrokes.clear();
-
                     redoStrokes.clear();
                     redoErasers.clear();
                     redoInk.clear();
-
                     recognitionGeneration++;
                     recognizing=false;
-
                     if(recognizeRunnable!=null)
                         handler.removeCallbacks(recognizeRunnable);
-
                     paper.invalidate();
                 }
             });
-
             pencil.setOnClickListener(v->{
-
                 erase=false;
-
                 eraser.invalidate();
                 pencil.invalidate();
             });
-
             tools.addView(eraser,new LayoutParams(dp(76),dp(64)));
             tools.addView(pencil,new LayoutParams(dp(76),dp(64)));
-
             TextView back=toolButton("↶");
             TextView forward=toolButton("↷");
-
             back.setOnClickListener(v->undo());
             forward.setOnClickListener(v->redo());
-
             tools.addView(back,new LayoutParams(dp(64),dp(56)));
             tools.addView(forward,new LayoutParams(dp(64),dp(56)));
-
             addView(tools,new LayoutParams(-1,dp(72)));
         }
-
         int getMaximumRows(){
-
             if(paper.getHeight()<=0)
                 return 0;
-
             return Math.max(
                 0,
                 (paper.getHeight()-dp(30))/dp(35)+1
             );
         }
-
         void showPageFull(){
-
             if(pageFullShown)
                 return;
-
             pageFullShown=true;
-
             Toast.makeText(
                 MainActivity.this,
                 "صفحه پر شده",
                 Toast.LENGTH_LONG
             ).show();
         }
-
         void clearRedoCalculations(){
-
             redoSavedExpressions.clear();
             redoSavedAnswers.clear();
         }
-
-        // ثبت نتیجه در دفتر
         void addSavedCalculation(String expression,String answer){
-
             if(savedExpressions.size()>=getMaximumRows()){
-
                 showPageFull();
                 return;
             }
-
             savedExpressions.add(expression);
             savedAnswers.add(answer);
-
             clearRedoCalculations();
-
             paper.invalidate();
         }
-
-        // ثبت فوری نتیجه، مثلاً هنگام شروع دست‌نوشته جدید
         void saveLiveResultImmediately(){
-
             if(!liveResultVisible)
                 return;
-
             if(writeRunnable!=null)
                 handler.removeCallbacks(writeRunnable);
-
             liveResultVisible=false;
-
             addSavedCalculation(liveExpression,liveAnswer);
-
             liveExpression="";
             liveAnswer="";
-
             clearHandwriting();
-
             paper.invalidate();
         }
-
-        // شروع انیمیشن انتقال به دفتر
         void startTransferAnimation(){
-
             if(!liveResultVisible)
                 return;
-
             if(savedExpressions.size()>=getMaximumRows()){
-
                 liveResultVisible=false;
-
                 liveExpression="";
                 liveAnswer="";
-
                 showPageFull();
-
                 clearHandwriting();
-
                 return;
             }
-
             liveResultVisible=false;
-
             animationExpression=liveExpression;
             animationAnswer=liveAnswer;
-
             liveExpression="";
             liveAnswer="";
-
             RectF bounds=new RectF();
-
             boolean found=false;
-
             for(int i=0;i<strokes.size();i++){
-
                 if(erasers.get(i))
                     continue;
-
                 RectF r=new RectF();
-
                 strokes.get(i).computeBounds(r,true);
-
                 if(!found){
-
                     bounds.set(r);
                     found=true;
-
                 }else{
-
                     bounds.union(r);
                 }
             }
-
             animationStartY=found?
                 bounds.centerY():dp(100);
-
             animationProgress=0;
             animating=true;
-
             if(transferAnimator!=null)
                 transferAnimator.cancel();
-
             transferAnimator=ValueAnimator.ofFloat(0f,1f);
-
             transferAnimator.setDuration(650);
-
             transferAnimator.setInterpolator(
                 new DecelerateInterpolator()
             );
-
             transferAnimator.addUpdateListener(a->{
-
-                an
+                animationProgress=(float)a.getAnimatedValue();
+                paper.invalidate();
+            });
+            transferAnimator.addListener(
+                new AnimatorListenerAdapter(){
+                    boolean cancelled=false;
+                    @Override
+                    public void onAnimationCancel(Animator a){
+                        cancelled=true;
+                    }
+                    @Override
+                    public void onAnimationEnd(Animator a){
+                        if(!cancelled&&animating)
+                            finishTransferAnimation();
+                    }
+                }
+            );
+            transferAnimator.start();
+            paper.invalidate();
+        }
+        void finishTransferAnimation(){
+            if(!animating)
+                return;
+            if(transferAnimator!=null){
+                transferAnimator.removeAllListeners();
+                transferAnimator.cancel();
+                transferAnimator=null;
+            }
+            animating=false;
+            animationProgress=0;
+            addSavedCalculation(
+                animationExpression,
+                animationAnswer
+            );
+            animationExpression="";
+            animationAnswer="";
+            clearHandwriting();
+            paper.invalidate();
+        }
+        void initializeRecognition(){
+            try{
+                DigitalInkRecognitionModelIdentifier id=
+                    DigitalInkRecognitionModelIdentifier
+                        .fromLanguageTag("en-US");
+                if(id==null){
+                    Toast.makeText(
+                        MainActivity.this,
+                        "مدل تشخیص زبان پیدا نشد",
+                        Toast.LENGTH_LONG
+                    ).show();
+                    return;
+                }
+                model=DigitalInkRecognitionModel.builder(id).build();
+                RemoteModelManager manager=
+                    RemoteModelManager.getInstance();
+                manager.isModelDownloaded(model)
+                    .addOnSuccessListener(downloaded->{
+                        if(downloaded){
+                            createRecognizer();
+                        }else{
+                            Toast.makeText(
+                                MainActivity.this,
+                                "در حال دانلود موتور تشخیص دست‌خط...",
+                                Toast.LENGTH_LONG
+                            ).show();
+                            DownloadConditions conditions=
+                                new DownloadConditions.Builder().build();
+                            manager.download(model,conditions)
+                                .addOnSuccessListener(v->{
+                                    createRecognizer();
+                                    Toast.makeText(
+                                        MainActivity.this,
+                                        "موتور تشخیص آماده است",
+                                        Toast.LENGTH_SHORT
+                                    ).show();
+                                })
+                                .addOnFailureListener(e->{
+                                    Toast.makeText(
+                                        MainActivity.this,
+                                        "دانلود مدل ناموفق بود؛ اینترنت را بررسی کن",
+                                        Toast.LENGTH_LONG
+                                    ).show();
+                                });
+                        }
+                    })
+                    .addOnFailureListener(e->{
+                        Toast.makeText(
+                            MainActivity.this,
+                            "بررسی مدل تشخیص ناموفق بود",
+                            Toast.LENGTH_LONG
+                        ).show();
+                    });
+            }catch(Exception e){
+                Toast.makeText(
+                    MainActivity.this,
+                    "خطا 
