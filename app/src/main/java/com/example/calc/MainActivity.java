@@ -876,6 +876,52 @@ public class MainActivity extends Activity {
                 return null;
             }
         }
+        boolean usePhotoGlass(){
+            return true;
+        }
+        void drawPhotoGlassKey(Canvas c,RectF a,String key){
+            Bitmap image=photoGlassBitmap(key);
+            if(image!=null && !image.isRecycled()){
+                photoGlassPaint.reset();
+                photoGlassPaint.setAntiAlias(true);
+                photoGlassPaint.setFilterBitmap(true);
+                photoGlassPaint.setDither(true);
+                c.drawBitmap(image,null,a,photoGlassPaint);
+                return;
+            }
+            // Scientific-only keys are not present in the reference atlas.
+            // Keep them functional and legible with the existing glass renderer.
+            drawKeyGlass(c,a,key);
+            drawPhotoGlassLabel(c,a,key);
+        }
+        void drawPhotoGlassLabel(Canvas c,RectF a,String s){
+            p.reset();
+            p.setAntiAlias(true);
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setTypeface(Typeface.create("sans-serif-medium",0));
+            float size=a.height()*.40f;
+            if(s.matches("[0-9]"))size=a.height()*.70f;
+            if(s.equals("."))size=a.height()*.90f;
+            if(s.equals("="))size=a.height()*.58f;
+            if(s.equals("sin")||s.equals("cos")||s.equals("tan")||
+               s.equals("ln")||s.equals("log")||s.equals("x²")||
+               s.equals("π")||s.equals("√"))size=a.height()*.34f;
+            if(oper(s))size=a.height()*.73f;
+            p.setTextSize(size);
+            if(s.equals("=")){
+                p.setColor(Color.WHITE);
+                p.setShadowLayer(dp(1.2f),0,dp(1),Color.argb(90,130,45,0));
+            }else if(oper(s)){
+                p.setShader(new LinearGradient(a.left,a.top,a.right,a.bottom,
+                    DEEP,LIGHT,Shader.TileMode.CLAMP));
+            }else{
+                p.setColor(DARK);
+            }
+            Paint.FontMetrics f=p.getFontMetrics();
+            c.drawText(s,a.centerX(),a.centerY()-(f.ascent+f.descent)/2,p);
+            p.setShader(null);
+            p.clearShadowLayer();
+        }
         void drawKeyGlass(Canvas c,RectF a,String key){
             final float w=a.width(), h=a.height();
             final float radius=h*.5f;
