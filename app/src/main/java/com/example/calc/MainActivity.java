@@ -22,6 +22,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.Comparator;
 
 import com.google.mlkit.common.MlKitException;
 import com.google.mlkit.common.model.DownloadConditions;
@@ -1499,6 +1501,45 @@ public class MainActivity extends Activity {
             c.drawText("▦",half/2,h*.40f,p);
             p.setColor(pos>=.5f ? (darkMode?Color.WHITE:DARK) : (darkMode?Color.rgb(145,153,166):Color.rgb(125,120,112)));
             c.drawText("✦",half*1.5f,h*.40f,p);
+
+            // Liquid Glass overlay مستقل برای هر دو نیمه؛ بدون تغییر طرح یا انتخاب فعلی.
+            p.setShader(null);
+            p.clearShadowLayer();
+            p.setStyle(Paint.Style.FILL);
+            for(int i=0;i<2;i++){
+                float left=i*half+dp(2);
+                float right=(i+1)*half-dp(2);
+                RectF glass=new RectF(left,dp(2),right,h-dp(2));
+                float radius=(h-dp(4))/2f;
+
+                p.setShader(new LinearGradient(
+                    0,glass.top,0,glass.bottom,
+                    new int[]{
+                        Color.argb(darkMode?27:31,255,255,255),
+                        Color.argb(darkMode?13:18,255,255,255),
+                        Color.argb(darkMode?5:9,255,255,255)
+                    },
+                    new float[]{0f,.48f,1f},
+                    Shader.TileMode.CLAMP
+                ));
+                c.drawRoundRect(glass,radius,radius,p);
+                p.setShader(null);
+
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(dp(0.8f));
+                p.setColor(Color.argb(darkMode?48:72,255,255,255));
+                c.drawRoundRect(glass,radius,radius,p);
+
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(dp(1.1f));
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setColor(Color.argb(darkMode?43:58,255,255,255));
+                c.drawLine(left+dp(17),glass.top+dp(2),
+                    right-dp(17),glass.top+dp(2),p);
+
+                p.setStyle(Paint.Style.FILL);
+            }
+            p.setShader(null);
         }
 
         public boolean onTouchEvent(MotionEvent e){
@@ -2595,10 +2636,41 @@ public class MainActivity extends Activity {
                         return;
                     }
 
-                    String recognized=result.getCandidates()
-                        .get(0).getText();
+                    // همه گزینه‌های ML Kit بررسی می‌شوند؛ گزینه‌های دارای تقسیم اولویت دارند.
+                    ArrayList<String> candidates=new ArrayList<>();
+                    for(RecognitionCandidate candidate:result.getCandidates()){
+                        if(candidate!=null&&candidate.getText()!=null)
+                            candidates.add(candidate.getText());
+                    }
 
-                    calculateHandwriting(recognized);
+                    Collections.sort(candidates,new Comparator<String>(){
+                        @Override
+                        public int compare(String a,String b){
+                            boolean ad=containsDivision(a);
+                            boolean bd=containsDivision(b);
+                            if(ad==bd)return 0;
+                            return ad?-1:1;
+                        }
+                    });
+
+                    String selected=null;
+                    for(String candidate:candidates){
+                        if(isValidHandwritingExpression(candidate)){
+                            selected=candidate;
+                            break;
+                        }
+                    }
+
+                    if(selected==null){
+                        Toast.makeText(
+                            MainActivity.this,
+                            "علامت عملگر ریاضی تشخیص داده نشد؛ عبارت را واضح‌تر بنویس",
+                            Toast.LENGTH_SHORT
+                        ).show();
+                        return;
+                    }
+
+                    calculateHandwriting(selected);
                 })
                 .addOnFailureListener(e->{
 
@@ -2615,33 +2687,75 @@ public class MainActivity extends Activity {
                 });
         }
 
-        void calculateHandwriting(String text){
+        boolean containsDivision(String text){
+            return text!=null && (
+                text.contains("÷") || text.contains("/") ||
+                text.contains("／") || text.contains("⁄") ||
+                text.contains("∕") || text.contains("➗")
+            );
+        }
+
+        String normalizeHandwriting(String text){
+
+            return text
+                .replace("×","*")
+                .replace("x","*")
+                .replace("X","*")
+                .replace("÷","/")
+                .replace("／","/")
+                .replace("⁄","/")
+                .replace("∕","/")
+                .replace("➗","/")
+                .replace("−","-")
+                .replace("–","-")
+                .replace("—","-")
+                .replace("＝","=")
+                .replace(" ","")
+                .replace("\n","");
+        }
+
+        boolean isValidHandwritingExpression(String text){
 
             try{
 
-                String value=text
-                    .replace("×","*")
-                    .replace("x","*")
-                    .replace("X","*")
-                    .replace("÷","/")
-                    .replace("−","-")
-                    .replace("–","-")
-                    .replace("—","-")
-                    .replace("＝","=")
-                    .replace(" ","")
-                    .replace("\n","");
+                String value=normalizeHandwriting(text);
+
+                int equal=value.indexOf('=');
+                if(equal>=0)
+                    value=value.substring(0,equal);
+
+                // بدون عملگر، محاسبه ممنوع است؛ اعداد نباید به هم بچسبند.
+                if(!value.matches(".*[+*/-].*"))
+                    return false;
+
+                if(!value.matches("[0-9.+*/()\\-]+"))
+                    return false;
+
+                double result=new MathParser(value).parse();
+
+                return !Double.isNaN(result)&&!Double.isInfinite(result);
+
+            }catch(Exception e){
+                return false;
+            }
+        }
+
+        boolean calculateHandwriting(String text){
+
+            try{
+
+                String value=normalizeHandwriting(text);
 
                 int equal=value.indexOf('=');
 
                 if(equal>=0)
                     value=value.substring(0,equal);
 
-                value=value.replaceAll(
-                    "[^0-9.+*/()\\-]",""
-                );
+                if(!value.matches(".*[+*/-].*"))
+                    throw new RuntimeException("عملگر تشخیص داده نشد");
 
-                if(value.isEmpty())
-                    throw new RuntimeException();
+                if(!value.matches("[0-9.+*/()\\-]+"))
+                    throw new RuntimeException("عبارت نامعتبر است");
 
                 double result=new MathParser(value).parse();
 
@@ -2661,7 +2775,7 @@ public class MainActivity extends Activity {
                 if(savedExpressions.size()>=getMaximumRows()){
 
                     showPageFull();
-                    return;
+                    return false;
                 }
 
                 // نمایش فوری جواب کنار دست‌نوشته
@@ -2678,14 +2792,11 @@ public class MainActivity extends Activity {
                 writeRunnable=()->startTransferAnimation();
 
                 handler.postDelayed(writeRunnable,5000);
+                return true;
 
             }catch(Exception e){
 
-                Toast.makeText(
-                    MainActivity.this,
-                    "عبارت ریاضی واضح تشخیص داده نشد",
-                    Toast.LENGTH_SHORT
-                ).show();
+                return false;
             }
         }
 
