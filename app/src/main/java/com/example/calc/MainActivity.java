@@ -1013,115 +1013,111 @@ public class MainActivity extends Activity {
         }
 
 
-        // رندر چندلایه‌ی گوی شیشه‌ای: بدنه‌ی محدب، شکست لبه، بازتاب و سایه‌ی تماس.
-        // رنگ پایه‌ی هر کلید پیش از این تابع رسم شده و در تمام لایه‌ها حفظ می‌شود.
+        // Soft optical-glass rendering matched to the supplied reference:
+        // milky convex glass, broad curved reflections and a soft lavender contact shadow.
         void drawKeyGlass(Canvas c,RectF a,String key){
 
             final float w=a.width(), h=a.height();
             final float radius=h*.5f;
             final boolean orange=key.equals("=");
-            final float edge=dp(2.2f);
+            final float d=getResources().getDisplayMetrics().density;
             Path shape=new Path();
             shape.addRoundRect(a,radius,radius,Path.Direction.CW);
 
-            // سایه‌ی تماس و هاله‌ی بازتابی بیرون گوی؛ بدون پوشاندن رنگ پایه
+            // Soft contact shadow: broad and diffused, never metallic or hard-edged.
             p.reset();
             p.setAntiAlias(true);
-            p.setDither(true);
             p.setColor(Color.WHITE);
-            p.setShadowLayer(dp(8),0,dp(5),Color.argb(105,45,52,70));
-            c.drawRoundRect(new RectF(a.left+dp(2),a.top+dp(3),a.right-dp(2),a.bottom-dp(1)),
-                radius,radius,p);
+            p.setShadowLayer(dp(8),dp(1),dp(4),Color.argb(76,74,78,105));
+            c.drawRoundRect(new RectF(a.left+dp(1),a.top+dp(1),a.right-dp(1),a.bottom-dp(1)),radius,radius,p);
             p.clearShadowLayer();
 
             c.save();
             c.clipPath(shape);
 
-            // حجم محدب: نور متمرکز بالا-چپ و تیرگی تدریجی در پیرامون و پایین
-            p.setStyle(Paint.Style.FILL);
-            p.setShader(new RadialGradient(
-                a.left+w*.30f,a.top+h*.18f,Math.max(w,h)*.94f,
-                new int[]{
-                    Color.argb(176,255,255,255),
-                    Color.argb(104,255,255,255),
-                    Color.argb(38,255,255,255),
-                    Color.argb(5,255,255,255),
-                    Color.argb(72,35,43,62)
-                },new float[]{0f,.18f,.39f,.68f,1f},Shader.TileMode.CLAMP));
+            // Milk-glass body. Keep the underlying key color; the orange equals key stays orange.
+            if(!orange){
+                p.setStyle(Paint.Style.FILL);
+                p.setShader(new LinearGradient(a.left,a.top,a.left,a.bottom,
+                    new int[]{
+                        Color.argb(248,255,255,255),
+                        Color.argb(220,250,250,255),
+                        Color.argb(184,239,240,249),
+                        Color.argb(142,218,221,235)
+                    },new float[]{0f,.34f,.72f,1f},Shader.TileMode.CLAMP));
+                c.drawRoundRect(a,radius,radius,p);
+            }else{
+                p.setShader(new LinearGradient(a.left,a.top,a.left,a.bottom,
+                    new int[]{
+                        Color.argb(48,255,255,255),
+                        Color.argb(12,255,255,255),
+                        Color.argb(0,255,255,255),
+                        Color.argb(36,120,35,0)
+                    },new float[]{0f,.34f,.72f,1f},Shader.TileMode.CLAMP));
+                c.drawRoundRect(a,radius,radius,p);
+            }
+
+            // Soft convex shading around the perimeter gives the button a domed lens shape.
+            p.setShader(new RadialGradient(a.left+w*.48f,a.top+h*.30f,Math.max(w,h)*.76f,
+                new int[]{Color.argb(0,35,42,65),Color.argb(0,35,42,65),
+                    orange?Color.argb(0,75,20,0):Color.argb(24,83,91,125),
+                    orange?Color.argb(74,110,35,0):Color.argb(74,94,101,137)},
+                new float[]{0f,.52f,.79f,1f},Shader.TileMode.CLAMP));
             c.drawRoundRect(a,radius,radius,p);
 
-            // سایه‌ی انحنای زیرین؛ در کلید نارنجی گرم‌تر و ملایم‌تر
-            p.setShader(new LinearGradient(a.left,a.top,a.left,a.bottom,
-                new int[]{
-                    Color.argb(0,20,27,42),
-                    Color.argb(0,20,27,42),
-                    orange?Color.argb(16,110,38,0):Color.argb(28,25,32,48),
-                    orange?Color.argb(66,115,42,0):Color.argb(86,27,34,51)
-                },new float[]{0f,.48f,.78f,1f},Shader.TileMode.CLAMP));
-            c.drawRoundRect(a,radius,radius,p);
-
-            // شکست نور در کناره‌ها؛ حس ضخامت شیشه‌ی تراش‌خورده
-            p.setShader(new LinearGradient(a.left,a.top,a.right,a.top,
-                new int[]{Color.argb(82,255,255,255),Color.argb(0,255,255,255),
-                    Color.argb(0,255,255,255),Color.argb(74,255,255,255)},
-                new float[]{0f,.22f,.78f,1f},Shader.TileMode.CLAMP));
-            c.drawRoundRect(new RectF(a.left+dp(1),a.top+dp(1),a.right-dp(1),a.bottom-dp(1)),
-                radius,radius,p);
-
-            // بازتاب اصلی به شکل گنبد؛ پهن و واضح مثل عکس مرجع
-            Path dome=new Path();
-            dome.moveTo(a.left+dp(9),a.top+dp(7));
-            dome.cubicTo(a.left+w*.18f,a.top-dp(7),a.right-w*.18f,a.top-dp(7),a.right-dp(9),a.top+dp(7));
-            dome.cubicTo(a.right-w*.16f,a.top+h*.38f,a.left+w*.16f,a.top+h*.38f,a.left+dp(9),a.top+dp(7));
-            dome.close();
+            // Broad curved white reflection across the upper third (the defining glass cue).
+            Path broad=new Path();
+            broad.moveTo(a.left+dp(8),a.top+h*.25f);
+            broad.cubicTo(a.left+w*.12f,a.top-dp(5),a.right-w*.12f,a.top-dp(5),a.right-dp(8),a.top+h*.25f);
+            broad.cubicTo(a.right-w*.25f,a.top+h*.40f,a.left+w*.25f,a.top+h*.40f,a.left+dp(8),a.top+h*.25f);
+            broad.close();
             p.setShader(new LinearGradient(a.left,a.top,a.left,a.top+h*.43f,
                 new int[]{
-                    Color.argb(orange?238:246,255,255,255),
-                    Color.argb(orange?166:190,255,255,255),
-                    Color.argb(orange?72:82,255,255,255),
+                    Color.argb(orange?235:248,255,255,255),
+                    Color.argb(orange?164:205,255,255,255),
+                    Color.argb(orange?54:78,255,255,255),
                     Color.argb(0,255,255,255)
-                },new float[]{0f,.25f,.66f,1f},Shader.TileMode.CLAMP));
-            c.drawPath(dome,p);
+                },new float[]{0f,.30f,.72f,1f},Shader.TileMode.CLAMP));
+            c.drawPath(broad,p);
 
-            // لکه‌ی نور نقطه‌ای شبیه بازتاب منبع نور روی سطح محدب
-            p.setShader(new RadialGradient(a.left+w*.22f,a.top+h*.13f,Math.max(dp(13),w*.30f),
-                new int[]{Color.argb(orange?174:190,255,255,255),
-                    Color.argb(orange?74:92,255,255,255),Color.argb(0,255,255,255)},
+            // Small soft specular highlight near the upper-left, like a studio softbox.
+            p.setShader(new RadialGradient(a.left+w*.22f,a.top+h*.16f,Math.max(dp(12),w*.27f),
+                new int[]{Color.argb(orange?190:210,255,255,255),
+                    Color.argb(orange?88:112,255,255,255),Color.argb(0,255,255,255)},
                 new float[]{0f,.42f,1f},Shader.TileMode.CLAMP));
-            c.drawOval(new RectF(a.left+dp(4),a.top+dp(3),a.left+w*.57f,a.top+h*.43f),p);
+            c.drawOval(new RectF(a.left+dp(3),a.top+dp(2),a.left+w*.58f,a.top+h*.48f),p);
 
-            // خط تاج شیشه: برق سفید باریک و پیوسته در امتداد قوس بالا
-            Path crown=new Path();
-            crown.moveTo(a.left+dp(13),a.top+dp(6));
-            crown.cubicTo(a.left+w*.25f,a.top+dp(0),a.right-w*.25f,a.top+dp(0),a.right-dp(13),a.top+dp(6));
+            // Curved upper-left glint; intentionally partial, avoiding a chrome-like full ring.
+            Path glint=new Path();
+            glint.moveTo(a.left+dp(13),a.top+h*.20f);
+            glint.cubicTo(a.left+dp(8),a.top+h*.02f,a.left+w*.28f,a.top+dp(3),a.left+w*.48f,a.top+dp(4));
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setStrokeJoin(Paint.Join.ROUND);
-            p.setStrokeWidth(dp(2.4f));
-            p.setShader(new LinearGradient(a.left,a.top,a.right,a.top,
-                new int[]{Color.argb(80,255,255,255),Color.argb(255,255,255,255),
-                    Color.argb(238,255,255,255),Color.argb(65,255,255,255)},
+            p.setStrokeWidth(dp(2.1f));
+            p.setShader(new LinearGradient(a.left,a.top,a.left+w*.55f,a.top+h*.12f,
+                new int[]{Color.argb(190,255,255,255),Color.argb(248,255,255,255),Color.argb(40,255,255,255)},
                 null,Shader.TileMode.CLAMP));
-            c.drawPath(crown,p);
+            c.drawPath(glint,p);
 
-            // نوار باریک درخشان در لبه‌ی بالایی و حلقه‌ی داخلی سایه‌روشن
+            // Subtle refractive rim: white outer edge and a very faint cool inner contour.
             p.setShader(null);
-            p.setStrokeWidth(dp(1.1f));
-            p.setColor(Color.argb(235,255,255,255));
-            c.drawRoundRect(new RectF(a.left+edge,a.top+edge,a.right-edge,a.bottom-edge),
-                radius-edge,radius-edge,p);
-            p.setStrokeWidth(dp(1.05f));
-            p.setColor(orange?Color.argb(100,125,43,0):Color.argb(108,47,55,72));
-            c.drawRoundRect(new RectF(a.left+dp(3.5f),a.top+dp(3.5f),a.right-dp(3.5f),a.bottom-dp(3.5f)),
-                Math.max(0,radius-dp(3.5f)),Math.max(0,radius-dp(3.5f)),p);
+            p.setStrokeWidth(dp(1.25f));
+            p.setColor(Color.argb(225,255,255,255));
+            c.drawRoundRect(new RectF(a.left+dp(1.1f),a.top+dp(1.1f),a.right-dp(1.1f),a.bottom-dp(1.1f)),
+                radius-dp(1.1f),radius-dp(1.1f),p);
+            p.setStrokeWidth(dp(.8f));
+            p.setColor(orange?Color.argb(62,120,40,0):Color.argb(48,111,119,153));
+            c.drawRoundRect(new RectF(a.left+dp(3.0f),a.top+dp(3.0f),a.right-dp(3.0f),a.bottom-dp(3.0f)),
+                Math.max(0,radius-dp(3)),Math.max(0,radius-dp(3)),p);
 
-            // انعکاس نرم پایین گوی؛ مرز سطح را از زمینه جدا می‌کند
+            // A soft lower reflection creates thickness without a dark metallic bevel.
             Path lower=new Path();
-            lower.moveTo(a.left+dp(16),a.bottom-dp(6));
-            lower.cubicTo(a.left+w*.30f,a.bottom+dp(1),a.right-w*.30f,a.bottom+dp(1),a.right-dp(16),a.bottom-dp(6));
-            p.setStrokeWidth(dp(1.7f));
+            lower.moveTo(a.left+dp(15),a.bottom-dp(7));
+            lower.cubicTo(a.left+w*.30f,a.bottom+dp(1),a.right-w*.30f,a.bottom+dp(1),a.right-dp(15),a.bottom-dp(7));
+            p.setStrokeWidth(dp(1.3f));
             p.setShader(new LinearGradient(a.left,a.bottom,a.right,a.bottom,
-                new int[]{Color.argb(0,255,255,255),Color.argb(190,255,255,255),Color.argb(0,255,255,255)},
+                new int[]{Color.argb(0,255,255,255),Color.argb(150,255,255,255),Color.argb(0,255,255,255)},
                 null,Shader.TileMode.CLAMP));
             c.drawPath(lower,p);
 
@@ -1139,35 +1135,33 @@ public class MainActivity extends Activity {
                 getHeight()-dp(2)
             );
 
-            // صفحه‌ی زیر کلیدها مانند یک صفحه‌ی شیشه‌ای صدفی با لبه‌ی ضخیم
+            // A softly illuminated pearl/lavender glass tray, matching the reference image.
             p.reset();
             p.setAntiAlias(true);
             p.setDither(true);
-            p.setColor(Color.rgb(235,239,247));
-            p.setShadowLayer(dp(15),0,dp(7),Color.argb(76,55,65,88));
+            p.setColor(Color.rgb(247,247,253));
+            p.setShadowLayer(dp(13),0,dp(5),Color.argb(52,91,91,128));
             c.drawRoundRect(board,dp(27),dp(27),p);
             p.clearShadowLayer();
 
             p.setShader(new LinearGradient(0,board.top,0,board.bottom,
-                new int[]{Color.rgb(250,251,255),Color.rgb(237,240,247),Color.rgb(222,227,238)},
-                new float[]{0f,.48f,1f},Shader.TileMode.CLAMP));
+                new int[]{Color.rgb(255,255,255),Color.rgb(247,247,253),Color.rgb(235,235,246)},
+                new float[]{0f,.52f,1f},Shader.TileMode.CLAMP));
             c.drawRoundRect(board,dp(27),dp(27),p);
             p.setShader(null);
 
-            // انعکاس محیطی در لبه‌ی داخلی پنل
+            // Soft white outer highlight and faint lavender inner edge, not a metallic frame.
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(dp(1.6f));
-            p.setColor(Color.argb(220,255,255,255));
-            c.drawRoundRect(new RectF(board.left+dp(2),board.top+dp(2),board.right-dp(2),board.bottom-dp(2)),
-                dp(25),dp(25),p);
-            p.setStrokeWidth(dp(1));
-            p.setColor(Color.argb(55,91,104,130));
-            c.drawRoundRect(new RectF(board.left+dp(4),board.top+dp(4),board.right-dp(4),board.bottom-dp(4)),
-                dp(23),dp(23),p);
+            p.setStrokeWidth(dp(2.0f));
+            p.setColor(Color.argb(238,255,255,255));
+            c.drawRoundRect(new RectF(board.left+dp(1.5f),board.top+dp(1.5f),board.right-dp(1.5f),board.bottom-dp(1.5f)),
+                dp(25.5f),dp(25.5f),p);
+            p.setStrokeWidth(dp(1.0f));
+            p.setColor(Color.argb(66,147,150,190));
+            c.drawRoundRect(new RectF(board.left+dp(3.5f),board.top+dp(3.5f),board.right-dp(3.5f),board.bottom-dp(3.5f)),
+                dp(23.5f),dp(23.5f),p);
             p.setStyle(Paint.Style.FILL);
 
-            // نور ابتدا روی زمینه رسم می‌شود؛ سپس سطح دکمه‌ها روی آن قرار می‌گیرد.
-            // به این ترتیب نور فقط از فاصله‌های بین دکمه‌ها دیده می‌شود.
             drawFingerGlow(c,board);
 
             for(int pass=0;pass<6;pass++){
@@ -1187,23 +1181,24 @@ public class MainActivity extends Activity {
 
                             p.setColor(BUTTON);
                             p.setShadowLayer(
-                                dp(14),dp(2),dp(6),
-                                Color.argb(150,82,93,119)
+                                dp(9),dp(1),dp(4),
+                                Color.argb(88,91,91,128)
                             );
 
                         }else if(pass==1){
 
                             p.setColor(BUTTON);
                             p.setShadowLayer(
-                                dp(8),-dp(2),-dp(2),Color.argb(210,255,255,255)
+                                dp(5),-dp(1),-dp(1),Color.argb(170,255,255,255)
                             );
 
                         }else if(pass==2){
 
                             if(s.equals("="))
                                 p.setShader(new LinearGradient(
-                                    a.left,a.top,a.right,a.bottom,
-                                    ORANGE,LIGHT,
+                                    a.left,a.top,a.left,a.bottom,
+                                    new int[]{Color.rgb(255,151,28),Color.rgb(255,105,0),Color.rgb(238,75,0)},
+                                    new float[]{0f,.48f,1f},
                                     Shader.TileMode.CLAMP
                                 ));
                             else
@@ -1213,7 +1208,7 @@ public class MainActivity extends Activity {
 
                             p.setStyle(Paint.Style.STROKE);
                             p.setStrokeWidth(dp(1));
-                            p.setColor(Color.rgb(231,220,205));
+                            p.setColor(Color.argb(92,150,153,184));
 
                         }else if(pass==4){
 
@@ -1251,9 +1246,10 @@ public class MainActivity extends Activity {
 
                             p.setTextSize(size);
 
-                            if(s.equals("="))
-                                p.setColor(BUTTON);
-                            else if(oper(s))
+                            if(s.equals("=")){
+                                p.setColor(Color.WHITE);
+                                p.setShadowLayer(dp(1.2f),0,dp(1),Color.argb(90,130,45,0));
+                            }else if(oper(s))
                                 p.setShader(new LinearGradient(
                                     a.left,a.top,a.right,a.bottom,
                                     DEEP,LIGHT,
@@ -1269,6 +1265,7 @@ public class MainActivity extends Activity {
                                 a.centerY()-(f.ascent+f.descent)/2,
                                 p
                             );
+                            p.clearShadowLayer();
 
                             continue;
                         }
