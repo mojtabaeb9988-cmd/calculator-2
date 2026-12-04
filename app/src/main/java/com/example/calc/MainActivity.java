@@ -1522,106 +1522,130 @@ public class MainActivity extends Activity {
             Path shape=new Path();
             shape.addRoundRect(r,radius,radius,Path.Direction.CW);
 
-            c.save();
-            c.clipPath(shape);
-
-            // سایه نرم و حجم بیرونی شیشه
+            // سایه بیرونی قبل از clip رسم می‌شود تا واقعاً از اطراف شیشه دیده شود.
             p.reset();
             p.setAntiAlias(true);
             p.setDither(true);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(Color.argb(darkMode?28:24,255,255,255));
-            p.setShadowLayer(dp(7),0,dp(2),Color.argb(darkMode?65:38,70,75,90));
+            p.setColor(Color.argb(darkMode?18:12,255,255,255));
+            p.setShadowLayer(dp(11),0,dp(4),
+                Color.argb(darkMode?105:76,65,58,48));
             c.drawRoundRect(r,radius,radius,p);
             p.clearShadowLayer();
 
-            // بدنه نیمه‌شفاف با روشنایی در بالا و عمق در پایین
+            c.save();
+            c.clipPath(shape);
+
+            // بدنه شیشه: روشنایی بالایی، مرکز شفاف و لبه پایینی عمیق‌تر
             p.setShader(new LinearGradient(r.left,r.top,r.left,r.bottom,
                 new int[]{
-                    Color.argb(darkMode?47:78,255,255,255),
-                    Color.argb(darkMode?23:42,255,255,255),
-                    Color.argb(darkMode?11:22,255,255,255),
-                    Color.argb(darkMode?25:34,225,235,255)
-                },new float[]{0f,.28f,.72f,1f},Shader.TileMode.CLAMP));
+                    Color.argb(darkMode?82:112,255,255,255),
+                    Color.argb(darkMode?38:58,255,255,255),
+                    Color.argb(darkMode?18:29,255,255,255),
+                    Color.argb(darkMode?52:62,232,239,255)
+                },new float[]{0f,.22f,.68f,1f},Shader.TileMode.CLAMP));
             c.drawRoundRect(r,radius,radius,p);
             p.setShader(null);
 
-            // انعکاس پهن و خمیده در لبه بالایی
+            // هاله روشن و پهن روی بخش بالایی؛ بدون خط یا بیضی داخل دکمه
+            Path broadHighlight=new Path();
+            broadHighlight.moveTo(r.left+dp(24),r.top+dp(7));
+            broadHighlight.cubicTo(r.left+r.width()*.28f,r.top+dp(1),
+                r.left+r.width()*.68f,r.top+dp(1),
+                r.right-dp(24),r.top+dp(8));
+            broadHighlight.cubicTo(r.right-r.width()*.30f,r.top+r.height()*.28f,
+                r.left+r.width()*.30f,r.top+r.height()*.25f,
+                r.left+dp(24),r.top+dp(7));
+            broadHighlight.close();
+
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(new LinearGradient(r.top,r.top,r.top,r.top+r.height()*.30f,
+                new int[]{
+                    Color.argb(darkMode?43:65,255,255,255),
+                    Color.argb(darkMode?13:23,255,255,255),
+                    Color.argb(0,255,255,255)
+                },null,Shader.TileMode.CLAMP));
+            c.drawPath(broadHighlight,p);
+            p.setShader(null);
+
+            // انعکاس باریک و براق روی لبه بالایی
             Path topReflection=new Path();
-            topReflection.moveTo(r.left+dp(17),r.top+dp(8));
-            topReflection.cubicTo(r.left+r.width()*.24f,r.top-dp(1),
-                r.right-r.width()*.20f,r.top+dp(1),r.right-dp(18),r.top+dp(9));
+            topReflection.moveTo(r.left+dp(22),r.top+dp(7));
+            topReflection.cubicTo(r.left+r.width()*.25f,r.top+dp(1),
+                r.left+r.width()*.73f,r.top+dp(1),
+                r.right-dp(22),r.top+dp(7));
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeWidth(dp(2.2f));
+            p.setStrokeWidth(dp(2.4f));
             p.setShader(new LinearGradient(r.left,r.top,r.right,r.top,
-                new int[]{Color.argb(0,255,255,255),Color.argb(darkMode?115:175,255,255,255),
-                    Color.argb(darkMode?80:130,255,255,255),Color.argb(0,255,255,255)},
-                null,Shader.TileMode.CLAMP));
+                new int[]{
+                    Color.argb(0,255,255,255),
+                    Color.argb(darkMode?165:220,255,255,255),
+                    Color.argb(darkMode?125:185,255,255,255),
+                    Color.argb(0,255,255,255)
+                },null,Shader.TileMode.CLAMP));
             c.drawPath(topReflection,p);
             p.setShader(null);
 
-            // لبه شیشه‌ای باریک در دور تا دور
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(dp(1.1f));
-            p.setColor(Color.argb(darkMode?90:125,255,255,255));
-            c.drawRoundRect(new RectF(r.left+dp(.7f),r.top+dp(.7f),
-                r.right-dp(.7f),r.bottom-dp(.7f)),radius,radius,p);
-
-            // شکست نور داخلی: دو سطح منحنی روی هم، شبیه عدسی شیشه‌ای نمونه
-            Path lens=new Path();
-            lens.moveTo(r.left+r.width()*.43f,r.top+r.height()*.54f);
-            lens.cubicTo(r.left+r.width()*.51f,r.top+r.height()*.48f,
-                r.left+r.width()*.66f,r.top+r.height()*.49f,
-                r.left+r.width()*.77f,r.top+r.height()*.60f);
-            lens.cubicTo(r.left+r.width()*.88f,r.top+r.height()*.70f,
-                r.left+r.width()*.86f,r.top+r.height()*.88f,
-                r.left+r.width()*.70f,r.top+r.height()*.91f);
-            lens.cubicTo(r.left+r.width()*.56f,r.top+r.height()*.94f,
-                r.left+r.width()*.43f,r.top+r.height()*.88f,
-                r.left+r.width()*.39f,r.top+r.height()*.76f);
-            lens.cubicTo(r.left+r.width()*.36f,r.top+r.height()*.67f,
-                r.left+r.width()*.37f,r.top+r.height()*.59f,
-                r.left+r.width()*.43f,r.top+r.height()*.54f);
-            lens.close();
-
-            p.setStyle(Paint.Style.FILL);
-            p.setShader(new LinearGradient(r.left+r.width()*.42f,r.top+r.height()*.50f,
-                r.left+r.width()*.72f,r.bottom,
-                new int[]{Color.argb(darkMode?24:42,255,255,255),
-                    Color.argb(darkMode?8:17,255,255,255),
-                    Color.argb(darkMode?30:48,255,255,255)},
-                null,Shader.TileMode.CLAMP));
-            c.drawPath(lens,p);
+            // انعکاس نرم در کناره‌ها برای القای ضخامت و انحنای شیشه
+            Path sideGlint=new Path();
+            sideGlint.moveTo(r.left+dp(5),r.top+r.height()*.28f);
+            sideGlint.cubicTo(r.left+dp(1),r.top+r.height()*.43f,
+                r.left+dp(1),r.top+r.height()*.62f,
+                r.left+dp(7),r.bottom-dp(19));
+            p.setStrokeWidth(dp(1.5f));
+            p.setShader(new LinearGradient(r.left,r.top,r.left+dp(10),r.top,
+                new int[]{
+                    Color.argb(0,255,255,255),
+                    Color.argb(darkMode?92:145,255,255,255),
+                    Color.argb(0,255,255,255)
+                },null,Shader.TileMode.CLAMP));
+            c.drawPath(sideGlint,p);
             p.setShader(null);
 
+            Path oppositeGlint=new Path();
+            oppositeGlint.moveTo(r.right-dp(7),r.top+dp(20));
+            oppositeGlint.cubicTo(r.right-dp(2),r.top+r.height()*.38f,
+                r.right-dp(2),r.top+r.height()*.60f,
+                r.right-dp(9),r.bottom-dp(22));
+            p.setShader(new LinearGradient(r.right-dp(10),r.top,r.right,r.top,
+                new int[]{
+                    Color.argb(0,255,255,255),
+                    Color.argb(darkMode?58:100,255,255,255),
+                    Color.argb(0,255,255,255)
+                },null,Shader.TileMode.CLAMP));
+            c.drawPath(oppositeGlint,p);
+            p.setShader(null);
+
+            // لبه دور شیشه؛ دو خط روشن/تیره بسیار ظریف برای حس ضخامت
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(dp(1.35f));
-            p.setColor(Color.argb(darkMode?62:95,255,255,255));
-            c.drawPath(lens,p);
+            p.setColor(Color.argb(darkMode?115:165,255,255,255));
+            c.drawRoundRect(new RectF(r.left+dp(.8f),r.top+dp(.8f),
+                r.right-dp(.8f),r.bottom-dp(.8f)),radius,radius,p);
 
-            // خط شکست منحنی دوم برای حس شیشه چندلایه
-            Path innerCurve=new Path();
-            innerCurve.moveTo(r.left+r.width()*.43f,r.top+r.height()*.54f);
-            innerCurve.cubicTo(r.left+r.width()*.49f,r.top+r.height()*.63f,
-                r.left+r.width()*.42f,r.top+r.height()*.72f,
-                r.left+r.width()*.38f,r.top+r.height()*.77f);
-            innerCurve.cubicTo(r.left+r.width()*.48f,r.top+r.height()*.76f,
-                r.left+r.width()*.61f,r.top+r.height()*.76f,
-                r.left+r.width()*.70f,r.top+r.height()*.70f);
-            p.setStrokeWidth(dp(1.5f));
-            p.setColor(Color.argb(darkMode?65:100,255,255,255));
-            c.drawPath(innerCurve,p);
+            p.setStrokeWidth(dp(1.1f));
+            p.setColor(Color.argb(darkMode?48:38,95,90,82));
+            c.drawRoundRect(new RectF(r.left+dp(1.8f),r.top+dp(2.2f),
+                r.right-dp(1.8f),r.bottom-dp(1.8f)),radius,radius,p);
 
-            // برق کوچک و محو در گوشه پایین، برای برجستگی سطح
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(dp(1.8f));
-            p.setShader(new LinearGradient(r.left,r.bottom-dp(5),r.right,r.bottom,
-                new int[]{Color.argb(0,255,255,255),Color.argb(darkMode?65:105,255,255,255),
-                    Color.argb(0,255,255,255)},null,Shader.TileMode.CLAMP));
-            c.drawLine(r.left+dp(22),r.bottom-dp(3),r.right-dp(22),r.bottom-dp(3),p);
+            // برق برگشتی پایین شیشه؛ منحنی ملایم، نه یک خط بسته در مرکز
+            Path lowerReflection=new Path();
+            lowerReflection.moveTo(r.left+dp(30),r.bottom-dp(9));
+            lowerReflection.cubicTo(r.left+r.width()*.34f,r.bottom-dp(2),
+                r.left+r.width()*.68f,r.bottom-dp(2),
+                r.right-dp(30),r.bottom-dp(10));
+            p.setStrokeWidth(dp(1.7f));
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setShader(new LinearGradient(r.left,r.bottom,r.right,r.bottom,
+                new int[]{
+                    Color.argb(0,255,255,255),
+                    Color.argb(darkMode?80:125,255,255,255),
+                    Color.argb(darkMode?58:95,255,255,255),
+                    Color.argb(0,255,255,255)
+                },null,Shader.TileMode.CLAMP));
+            c.drawPath(lowerReflection,p);
             p.setShader(null);
-            p.setStyle(Paint.Style.FILL);
 
             c.restore();
             p.setShader(null);
