@@ -37,6 +37,9 @@ public class MainActivity extends Activity {
     int DEEP=Color.rgb(195,65,5);
     int LIGHT=Color.rgb(255,125,15);
     boolean darkMode=false;
+    boolean engineeringMode=false;
+    Keypad keypadView;
+    TextView engineeringToggle;
 
     void loadTheme(){
         darkMode=getSharedPreferences("calculator_settings",MODE_PRIVATE)
@@ -253,6 +256,18 @@ public class MainActivity extends Activity {
 
         toolbar.addView(h,new LinearLayout.LayoutParams(dp(52),dp(48)));
 
+        engineeringToggle=new TextView(this);
+        engineeringToggle.setText("AC");
+        engineeringToggle.setTextColor(DEEP);
+        engineeringToggle.setTextSize(13);
+        engineeringToggle.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        engineeringToggle.setGravity(Gravity.CENTER);
+        engineeringToggle.setPadding(dp(3),0,dp(3),0);
+        engineeringToggle.setBackgroundColor(Color.TRANSPARENT);
+        engineeringToggle.setContentDescription("تغییر ماشین حساب عادی و مهندسی");
+        engineeringToggle.setOnClickListener(v->toggleEngineeringMode());
+        toolbar.addView(engineeringToggle,new LinearLayout.LayoutParams(dp(36),dp(48)));
+
         toolbar.addView(
             new Space(this),
             new LinearLayout.LayoutParams(0,1,1)
@@ -305,7 +320,8 @@ public class MainActivity extends Activity {
 
         box.addView(upper,new LinearLayout.LayoutParams(-1,0,34));
 
-        Keypad keypad=new Keypad();
+        keypadView=new Keypad();
+        Keypad keypad=keypadView;
         keypad.setTranslationY(dp(6));
         box.addView(keypad,new LinearLayout.LayoutParams(-1,0,57));
 
@@ -318,6 +334,43 @@ public class MainActivity extends Activity {
         return box;
     }
 
+    void toggleEngineeringMode(){
+
+        if(keypadView==null)return;
+
+        if(keypadView.getAnimation()!=null)
+            keypadView.clearAnimation();
+
+        keypadView.animate().cancel();
+        keypadView.setCameraDistance(dp(4200));
+
+        keypadView.animate()
+            .rotationY(86f)
+            .alpha(.35f)
+            .setDuration(175)
+            .setInterpolator(new AccelerateInterpolator())
+            .withEndAction(()->{
+                engineeringMode=!engineeringMode;
+                keys=engineeringMode?engineeringKeys:standardKeys;
+
+                engineeringToggle.setText(engineeringMode?"STD":"AC");
+                engineeringToggle.setContentDescription(
+                    engineeringMode?"بازگشت به ماشین حساب عادی":"تبدیل به ماشین حساب مهندسی"
+                );
+
+                keypadView.invalidate();
+                keypadView.setRotationY(-86f);
+                keypadView.setAlpha(.35f);
+                keypadView.animate()
+                    .rotationY(0f)
+                    .alpha(1f)
+                    .setDuration(245)
+                    .setInterpolator(new DecelerateInterpolator(1.5f))
+                    .start();
+            })
+            .start();
+    }
+
     void minimizeCalculator(){
         if(Build.VERSION.SDK_INT>=23 && !Settings.canDrawOverlays(this)){
             waitingOverlayPermission=true;
@@ -327,6 +380,25 @@ public class MainActivity extends Activity {
             return;
         }
         showFloatingCalculator();
+    }
+
+    @Override
+    public void onBackPressed(){
+        if(floatingShown){
+            restoreFullScreen();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event){
+        if(floatingShown && event.getKeyCode()==KeyEvent.KEYCODE_BACK){
+            if(event.getAction()==KeyEvent.ACTION_UP)
+                restoreFullScreen();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override
@@ -448,13 +520,25 @@ public class MainActivity extends Activity {
         height=Math.min(height,screenH-dp(70));
         floatingParams=new WindowManager.LayoutParams(width,height,type,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN |
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL |
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT);
         floatingParams.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;
         floatingParams.x=0;
         floatingParams.y=Math.max(dp(35),(screenH-height)/2);
 
-        FrameLayout floatingFrame=new FrameLayout(this);
+        FrameLayout floatingFrame=new FrameLayout(this){
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event){
+                if(floatingShown && event.getKeyCode()==KeyEvent.KEYCODE_BACK){
+                    if(event.getAction()==KeyEvent.ACTION_UP)
+                        restoreFullScreen();
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        floatingFrame.setFocusableInTouchMode(true);
         floatingFrame.setBackgroundColor(Color.TRANSPARENT);
         floatingFrame.addView(shell,new FrameLayout.LayoutParams(-1,-1));
         ResizeHandle resizeHandle=new ResizeHandle();
@@ -486,6 +570,7 @@ public class MainActivity extends Activity {
             }
         });
         floatingView=floatingFrame;
+        floatingFrame.requestFocus();
 
         try{
             windowManager.addView(floatingView,floatingParams);
@@ -689,13 +774,25 @@ public class MainActivity extends Activity {
         }
     }
 
-    String[][] keys={
+    String[][] standardKeys={
         {"AC","⌫","%","÷"},
         {"7","8","9","×"},
         {"4","5","6","−"},
         {"1","2","3","+"},
         {"0",".","="}
     };
+
+    String[][] engineeringKeys={
+        {"sin","cos","tan","√"},
+        {"ln","log","x²","π"},
+        {"AC","⌫","%","÷"},
+        {"7","8","9","×"},
+        {"4","5","6","−"},
+        {"1","2","3","+"},
+        {"0",".","="}
+    };
+
+    String[][] keys=standardKeys;
 
     class Keypad extends View{
 
@@ -753,7 +850,7 @@ public class MainActivity extends Activity {
             float best=Float.MAX_VALUE;
             String nearest="";
 
-            for(int r=0;r<5;r++){
+            for(int r=0;r<keys.length;r++){
                 for(int j=0;j<keys[r].length;j++){
 
                     RectF a=rect(r,j);
@@ -856,7 +953,7 @@ public class MainActivity extends Activity {
 
             float w=(getWidth()-dp(24))*weight(keys[r][j])/total;
 
-            float rh=(getHeight()-dp(24))/5f;
+            float rh=(getHeight()-dp(24))/(float)keys.length;
 
             float d=Math.max(1,Math.min(w,rh)-dp(10));
 
@@ -876,7 +973,7 @@ public class MainActivity extends Activity {
 
         String hit(float x,float y){
 
-            for(int r=0;r<5;r++)
+            for(int r=0;r<keys.length;r++)
                 for(int j=0;j<keys[r].length;j++)
                     if(rect(r,j).contains(x,y))
                         return keys[r][j];
@@ -886,6 +983,121 @@ public class MainActivity extends Activity {
 
         boolean oper(String s){
             return "+−×÷".contains(s);
+        }
+
+
+        // پوسته شیشه‌ای محدب؛ فقط انعکاس و عمق اضافه می‌کند و رنگ پایه کلید را نمی‌پوشاند.
+        void drawKeyGlass(Canvas c,RectF a,String key){
+
+            float radius=a.height()/2f;
+            Path shape=new Path();
+            shape.addRoundRect(a,radius,radius,Path.Direction.CW);
+
+            c.save();
+            c.clipPath(shape);
+
+            // شفافیت بسیار ملایم؛ رنگ اصلی سفید یا نارنجی زیرین حفظ می‌شود.
+            p.reset();
+            p.setAntiAlias(true);
+            p.setDither(true);
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(new LinearGradient(
+                a.left,a.top,a.left,a.bottom,
+                new int[]{
+                    Color.argb(43,255,255,255),
+                    Color.argb(13,255,255,255),
+                    Color.argb(0,255,255,255),
+                    Color.argb(17,90,75,60)
+                },
+                new float[]{0f,.22f,.70f,1f},
+                Shader.TileMode.CLAMP
+            ));
+            c.drawRoundRect(a,radius,radius,p);
+            p.setShader(null);
+
+            // نوار بازتاب پهن در نیمه بالایی شیشه
+            Path reflection=new Path();
+            reflection.moveTo(a.left+dp(13),a.top+dp(5));
+            reflection.cubicTo(
+                a.left+a.width()*.23f,a.top-dp(2),
+                a.right-a.width()*.22f,a.top-dp(2),
+                a.right-dp(13),a.top+dp(5)
+            );
+            reflection.cubicTo(
+                a.right-a.width()*.28f,a.top+a.height()*.29f,
+                a.left+a.width()*.28f,a.top+a.height()*.29f,
+                a.left+dp(13),a.top+dp(5)
+            );
+            reflection.close();
+
+            p.setShader(new LinearGradient(
+                a.left,a.top,a.left,a.top+a.height()*.30f,
+                new int[]{
+                    Color.argb(116,255,255,255),
+                    Color.argb(52,255,255,255),
+                    Color.argb(0,255,255,255)
+                },
+                null,Shader.TileMode.CLAMP
+            ));
+            c.drawPath(reflection,p);
+            p.setShader(null);
+
+            // برق سفید لبه بالایی و کناره‌ها
+            Path topEdge=new Path();
+            topEdge.moveTo(a.left+dp(12),a.top+dp(4));
+            topEdge.cubicTo(
+                a.left+a.width()*.25f,a.top,
+                a.right-a.width()*.25f,a.top,
+                a.right-dp(12),a.top+dp(4)
+            );
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeWidth(dp(1.7f));
+            p.setShader(new LinearGradient(
+                a.left,a.top,a.right,a.top,
+                new int[]{
+                    Color.argb(0,255,255,255),
+                    Color.argb(218,255,255,255),
+                    Color.argb(180,255,255,255),
+                    Color.argb(0,255,255,255)
+                },null,Shader.TileMode.CLAMP
+            ));
+            c.drawPath(topEdge,p);
+            p.setShader(null);
+
+            // حاشیه داخلی شیشه برای حس ضخامت
+            p.setStrokeWidth(dp(1.0f));
+            p.setColor(Color.argb(112,255,255,255));
+            c.drawRoundRect(
+                new RectF(a.left+dp(.7f),a.top+dp(.7f),
+                    a.right-dp(.7f),a.bottom-dp(.7f)),
+                radius,radius,p
+            );
+
+            // انعکاس نرم لبه پایینی؛ بدون طرح یا خطوط تزئینی وسط کلید
+            Path bottomEdge=new Path();
+            bottomEdge.moveTo(a.left+dp(17),a.bottom-dp(4));
+            bottomEdge.cubicTo(
+                a.left+a.width()*.30f,a.bottom+dp(1),
+                a.right-a.width()*.30f,a.bottom+dp(1),
+                a.right-dp(17),a.bottom-dp(4)
+            );
+            p.setStrokeWidth(dp(1.15f));
+            p.setShader(new LinearGradient(
+                a.left,a.bottom,a.right,a.bottom,
+                new int[]{
+                    Color.argb(0,255,255,255),
+                    Color.argb(82,255,255,255),
+                    Color.argb(0,255,255,255)
+                },null,Shader.TileMode.CLAMP
+            ));
+            c.drawPath(bottomEdge,p);
+            p.setShader(null);
+
+            c.restore();
+            p.setShader(null);
+            p.clearShadowLayer();
+            p.setStyle(Paint.Style.FILL);
         }
 
         protected void onDraw(Canvas c){
@@ -919,9 +1131,9 @@ public class MainActivity extends Activity {
             // به این ترتیب نور فقط از فاصله‌های بین دکمه‌ها دیده می‌شود.
             drawFingerGlow(c,board);
 
-            for(int pass=0;pass<5;pass++){
+            for(int pass=0;pass<6;pass++){
 
-                for(int r=0;r<5;r++){
+                for(int r=0;r<keys.length;r++){
 
                     for(int j=0;j<keys[r].length;j++){
 
@@ -964,6 +1176,11 @@ public class MainActivity extends Activity {
                             p.setStrokeWidth(dp(1));
                             p.setColor(Color.rgb(231,220,205));
 
+                        }else if(pass==4){
+
+                            drawKeyGlass(c,a,s);
+                            continue;
+
                         }else{
 
                             drawTouchGlow(c,a,s);
@@ -984,6 +1201,11 @@ public class MainActivity extends Activity {
 
                             if(s.equals("="))
                                 size=a.height()*.58f;
+
+                            if(s.equals("sin")||s.equals("cos")||s.equals("tan")||
+                               s.equals("ln")||s.equals("log")||s.equals("x²")||
+                               s.equals("π")||s.equals("√"))
+                                size=a.height()*.34f;
 
                             if(oper(s))
                                 size=a.height()*.73f;
@@ -1102,6 +1324,48 @@ public class MainActivity extends Activity {
                 first=0;
                 newInput=false;
                 finished=false;
+
+            }else if(k.equals("π")){
+
+                input=fmt(Math.PI);
+                expression="π = ";
+                op="";
+                first=0;
+                newInput=true;
+                finished=true;
+
+            }else if(k.equals("sin")||k.equals("cos")||k.equals("tan")||
+                     k.equals("√")||k.equals("ln")||k.equals("log")||
+                     k.equals("x²")){
+
+                if(input.equals("خطا"))return;
+
+                double value=Double.parseDouble(input);
+                double result=value;
+
+                if(k.equals("sin")) result=Math.sin(Math.toRadians(value));
+                else if(k.equals("cos")) result=Math.cos(Math.toRadians(value));
+                else if(k.equals("tan")) result=Math.tan(Math.toRadians(value));
+                else if(k.equals("√")) result=value<0?Double.NaN:Math.sqrt(value);
+                else if(k.equals("ln")) result=value<=0?Double.NaN:Math.log(value);
+                else if(k.equals("log")) result=value<=0?Double.NaN:Math.log10(value);
+                else if(k.equals("x²")) result=value*value;
+
+                if(Double.isNaN(result)||Double.isInfinite(result)){
+                    input="خطا";
+                    expression="";
+                    op="";
+                    first=0;
+                    newInput=false;
+                    finished=true;
+                }else{
+                    expression=k+"("+input+") = ";
+                    input=fmt(result);
+                    op="";
+                    first=0;
+                    newInput=true;
+                    finished=true;
+                }
 
             }else if(k.equals("⌫")){
 
@@ -1492,13 +1756,6 @@ public class MainActivity extends Activity {
                     (pos+1)*half-dp(4),h-dp(4)),
                 h/2,h/2,p);
 
-            // هر نیمه یک قطعه شیشه محدب مستقل با شکست نور و لبه براق دارد.
-            for(int i=0;i<2;i++){
-                RectF glass=new RectF(i*half+dp(2),dp(2),
-                    (i+1)*half-dp(2),h-dp(2));
-                drawLiquidGlass(c,glass);
-            }
-
             // آیکون‌ها و نوشته‌ها روی شیشه قرار می‌گیرند تا کاملاً خوانا بمانند.
             p.setShader(null);
             p.clearShadowLayer();
@@ -1514,161 +1771,6 @@ public class MainActivity extends Activity {
             c.drawText("▦",half/2,h*.40f,p);
             p.setColor(pos>=.5f ? (darkMode?Color.WHITE:DARK) : (darkMode?Color.rgb(145,153,166):Color.rgb(125,120,112)));
             c.drawText("✦",half*1.5f,h*.40f,p);
-        }
-
-        void drawLiquidGlass(Canvas c,RectF r){
-
-            // پوسته شیشه‌ای روی رنگ اصلی قرار می‌گیرد؛ رنگ زیرین عمداً حفظ می‌شود.
-            float radius=r.height()*.48f;
-            Path shape=new Path();
-            shape.addRoundRect(r,radius,radius,Path.Direction.CW);
-
-            // سایه بیرونی باید بیرون از محدوده برش رسم شود تا ضخامت دیده شود.
-            p.reset();
-            p.setAntiAlias(true);
-            p.setDither(true);
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(Color.argb(2,255,255,255));
-            p.setShadowLayer(dp(8),0,dp(3),
-                Color.argb(darkMode?105:72,45,38,30));
-            c.drawRoundRect(r,radius,radius,p);
-            p.clearShadowLayer();
-
-            c.save();
-            c.clipPath(shape);
-
-            // تیرگی بسیار ملایم لبه پایین و روشنایی ظریف بالای پوسته؛
-            // آلفا کم نگه داشته شده تا رنگ اصلی دکمه‌ها سفید نشود.
-            p.setShader(new LinearGradient(
-                r.left,r.top,r.left,r.bottom,
-                new int[]{
-                    Color.argb(darkMode?20:24,255,255,255),
-                    Color.argb(darkMode?5:7,255,255,255),
-                    Color.argb(darkMode?13:17,20,24,35)
-                },
-                new float[]{0f,.48f,1f},Shader.TileMode.CLAMP));
-            c.drawRoundRect(r,radius,radius,p);
-            p.setShader(null);
-
-            // انعکاس پهن و محدب بالای شیشه؛ مثل نوار نور روی شیشه صیقلی.
-            Path broadTop=new Path();
-            broadTop.moveTo(r.left+dp(17),r.top+dp(8));
-            broadTop.cubicTo(r.left+r.width()*.25f,r.top-dp(1),
-                r.left+r.width()*.72f,r.top-dp(1),
-                r.right-dp(17),r.top+dp(8));
-            broadTop.cubicTo(r.right-r.width()*.30f,r.top+r.height()*.23f,
-                r.left+r.width()*.30f,r.top+r.height()*.23f,
-                r.left+dp(17),r.top+dp(8));
-            broadTop.close();
-
-            p.setStyle(Paint.Style.FILL);
-            p.setShader(new LinearGradient(
-                r.left,r.top,r.left,r.top+r.height()*.25f,
-                new int[]{
-                    Color.argb(darkMode?52:68,255,255,255),
-                    Color.argb(darkMode?23:31,255,255,255),
-                    Color.argb(0,255,255,255)
-                },null,Shader.TileMode.CLAMP));
-            c.drawPath(broadTop,p);
-            p.setShader(null);
-
-            // خط برق اصلی روی تاج شیشه، روشن و واضح ولی فقط در لبه بالایی.
-            Path topGlint=new Path();
-            topGlint.moveTo(r.left+dp(18),r.top+dp(7));
-            topGlint.cubicTo(r.left+r.width()*.24f,r.top+dp(1),
-                r.left+r.width()*.74f,r.top+dp(1),
-                r.right-dp(18),r.top+dp(7));
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeWidth(dp(2.2f));
-            p.setShader(new LinearGradient(r.left,r.top,r.right,r.top,
-                new int[]{
-                    Color.argb(0,255,255,255),
-                    Color.argb(darkMode?205:235,255,255,255),
-                    Color.argb(darkMode?175:215,255,255,255),
-                    Color.argb(0,255,255,255)
-                },null,Shader.TileMode.CLAMP));
-            c.drawPath(topGlint,p);
-            p.setShader(null);
-
-            // انعکاس دوم ظریف‌تر زیر نوار اصلی برای حس شیشه ضخیم و محدب.
-            Path innerGlint=new Path();
-            innerGlint.moveTo(r.left+dp(25),r.top+dp(12));
-            innerGlint.cubicTo(r.left+r.width()*.28f,r.top+dp(8),
-                r.left+r.width()*.70f,r.top+dp(8),
-                r.right-dp(25),r.top+dp(12));
-            p.setStrokeWidth(dp(1.0f));
-            p.setColor(Color.argb(darkMode?75:105,255,255,255));
-            c.drawPath(innerGlint,p);
-
-            // لبه بیرونی روشن و شفاف، مانند لبه صیقلی شیشه.
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(dp(1.45f));
-            p.setColor(Color.argb(darkMode?150:190,255,255,255));
-            c.drawRoundRect(
-                new RectF(r.left+dp(.8f),r.top+dp(.8f),
-                    r.right-dp(.8f),r.bottom-dp(.8f)),
-                radius,radius,p);
-
-            // خط سایه داخلی در پایین لبه، برای ایجاد ضخامت بدون تغییر رنگ زمینه.
-            p.setStrokeWidth(dp(1.1f));
-            p.setColor(Color.argb(darkMode?65:48,35,30,25));
-            c.drawRoundRect(
-                new RectF(r.left+dp(2),r.top+dp(2),
-                    r.right-dp(2),r.bottom-dp(2)),
-                radius-dp(1),radius-dp(1),p);
-
-            // برق کناره چپ و راست؛ بدون هیچ بیضی یا خط تزئینی در مرکز دکمه.
-            Path leftGlint=new Path();
-            leftGlint.moveTo(r.left+dp(5),r.top+r.height()*.28f);
-            leftGlint.cubicTo(r.left+dp(1),r.top+r.height()*.43f,
-                r.left+dp(1),r.top+r.height()*.62f,
-                r.left+dp(7),r.bottom-dp(18));
-            p.setStrokeWidth(dp(1.5f));
-            p.setShader(new LinearGradient(r.left,r.top,r.left+dp(9),r.top,
-                new int[]{
-                    Color.argb(0,255,255,255),
-                    Color.argb(darkMode?125:165,255,255,255),
-                    Color.argb(0,255,255,255)
-                },null,Shader.TileMode.CLAMP));
-            c.drawPath(leftGlint,p);
-            p.setShader(null);
-
-            Path rightGlint=new Path();
-            rightGlint.moveTo(r.right-dp(6),r.top+dp(19));
-            rightGlint.cubicTo(r.right-dp(2),r.top+r.height()*.38f,
-                r.right-dp(2),r.top+r.height()*.60f,
-                r.right-dp(8),r.bottom-dp(19));
-            p.setShader(new LinearGradient(r.right-dp(9),r.top,r.right,r.top,
-                new int[]{
-                    Color.argb(0,255,255,255),
-                    Color.argb(darkMode?85:120,255,255,255),
-                    Color.argb(0,255,255,255)
-                },null,Shader.TileMode.CLAMP));
-            c.drawPath(rightGlint,p);
-            p.setShader(null);
-
-            // انعکاس منحنی پایین پوسته؛ نزدیک لبه و خارج از ناحیه نوشته‌ها.
-            Path bottomGlint=new Path();
-            bottomGlint.moveTo(r.left+dp(25),r.bottom-dp(8));
-            bottomGlint.cubicTo(r.left+r.width()*.30f,r.bottom-dp(2),
-                r.left+r.width()*.70f,r.bottom-dp(2),
-                r.right-dp(25),r.bottom-dp(8));
-            p.setStrokeWidth(dp(1.6f));
-            p.setShader(new LinearGradient(r.left,r.bottom,r.right,r.bottom,
-                new int[]{
-                    Color.argb(0,255,255,255),
-                    Color.argb(darkMode?100:145,255,255,255),
-                    Color.argb(darkMode?85:125,255,255,255),
-                    Color.argb(0,255,255,255)
-                },null,Shader.TileMode.CLAMP));
-            c.drawPath(bottomGlint,p);
-            p.setShader(null);
-
-            c.restore();
-            p.setShader(null);
-            p.clearShadowLayer();
-            p.setStyle(Paint.Style.FILL);
         }
 
         public boolean onTouchEvent(MotionEvent e){
