@@ -1013,119 +1013,127 @@ public class MainActivity extends Activity {
         }
 
 
-        // گوی شیشه‌ای محدب: عمق، شکست نور و انعکاس چندلایه؛ رنگ پایه کلید حفظ می‌شود.
+        // پوسته گوی شیشه‌ای برجسته؛ رنگ اصلی هر کلید زیر شیشه حفظ می‌شود.
         void drawKeyGlass(Canvas c,RectF a,String key){
 
             float radius=a.height()/2f;
+            float w=a.width();
+            float h=a.height();
             Path shape=new Path();
             shape.addRoundRect(a,radius,radius,Path.Direction.CW);
 
             c.save();
             c.clipPath(shape);
 
-            // حجم محدب شیشه با روشنایی از بالا-چپ و تیرگی کنترل‌شده در لبه‌ها
+            // حجم مرکزی گوی؛ نور سفید در تاج و شکست نور در پیرامون
             p.reset();
             p.setAntiAlias(true);
             p.setDither(true);
             p.setStyle(Paint.Style.FILL);
             p.setShader(new RadialGradient(
-                a.left+a.width()*.34f, a.top+a.height()*.19f,
-                Math.max(a.width(),a.height())*1.02f,
+                a.left+w*.31f,a.top+h*.16f,
+                Math.max(w,h)*1.02f,
                 new int[]{
-                    Color.argb(108,255,255,255),
-                    Color.argb(48,255,255,255),
-                    Color.argb(8,255,255,255),
+                    Color.argb(142,255,255,255),
+                    Color.argb(76,255,255,255),
+                    Color.argb(20,255,255,255),
                     Color.argb(0,255,255,255),
-                    Color.argb(45,35,42,58)
+                    Color.argb(68,35,42,58)
                 },
-                new float[]{0f,.22f,.48f,.72f,1f},
+                new float[]{0f,.20f,.43f,.70f,1f},
                 Shader.TileMode.CLAMP
             ));
             c.drawRoundRect(a,radius,radius,p);
 
-            // سایه و ضخامت شیشه در نیمه پایینی
+            // سایه انحنای پایین گوی برای ایجاد ضخامت شیشه
             p.setShader(new LinearGradient(
                 a.left,a.top,a.left,a.bottom,
                 new int[]{
-                    Color.argb(0,255,255,255),
-                    Color.argb(0,255,255,255),
-                    Color.argb(18,20,25,40),
-                    Color.argb(66,28,34,48)
+                    Color.argb(0,18,24,38),
+                    Color.argb(0,18,24,38),
+                    Color.argb(24,18,24,38),
+                    Color.argb(82,28,34,48)
                 },
-                new float[]{0f,.48f,.78f,1f},
+                new float[]{0f,.43f,.76f,1f},
                 Shader.TileMode.CLAMP
             ));
             c.drawRoundRect(a,radius,radius,p);
 
-            // انعکاس اصلی پهن، شبیه سطح گنبدی شیشه
+            // بازتاب پهن و محدب روی نیمه بالایی، مشابه نمونه مرجع
             Path dome=new Path();
-            dome.moveTo(a.left+dp(12),a.top+dp(5));
-            dome.cubicTo(a.left+a.width()*.18f,a.top-dp(3),
-                a.right-a.width()*.18f,a.top-dp(3),a.right-dp(12),a.top+dp(5));
-            dome.cubicTo(a.right-a.width()*.22f,a.top+a.height()*.35f,
-                a.left+a.width()*.22f,a.top+a.height()*.35f,a.left+dp(12),a.top+dp(5));
+            dome.moveTo(a.left+dp(9),a.top+dp(7));
+            dome.cubicTo(a.left+w*.16f,a.top-dp(5),
+                a.right-w*.16f,a.top-dp(5),a.right-dp(9),a.top+dp(7));
+            dome.cubicTo(a.right-w*.18f,a.top+h*.39f,
+                a.left+w*.18f,a.top+h*.39f,a.left+dp(9),a.top+dp(7));
             dome.close();
             p.setShader(new LinearGradient(
-                a.left,a.top,a.left,a.top+a.height()*.40f,
+                a.left,a.top,a.left,a.top+h*.43f,
                 new int[]{
-                    Color.argb(205,255,255,255),
-                    Color.argb(105,255,255,255),
-                    Color.argb(28,255,255,255),
+                    Color.argb(228,255,255,255),
+                    Color.argb(158,255,255,255),
+                    Color.argb(62,255,255,255),
                     Color.argb(0,255,255,255)
-                },new float[]{0f,.24f,.68f,1f},Shader.TileMode.CLAMP
+                },new float[]{0f,.25f,.66f,1f},Shader.TileMode.CLAMP
             ));
             c.drawPath(dome,p);
 
-            // برق باریک و واضح روی تاج گوی
+            // لکه انعکاس نرم در گوشه بالا-چپ، بدون عبور خط از مرکز کلید
+            p.setShader(new RadialGradient(
+                a.left+w*.22f,a.top+h*.12f,
+                Math.max(dp(14),w*.34f),
+                new int[]{
+                    Color.argb(150,255,255,255),
+                    Color.argb(76,255,255,255),
+                    Color.argb(0,255,255,255)
+                },null,Shader.TileMode.CLAMP
+            ));
+            c.drawOval(new RectF(a.left+dp(3),a.top+dp(2),
+                a.left+w*.59f,a.top+h*.39f),p);
+
+            // قوس روشن تاج گوی؛ برق ضخیم‌تر و کاملاً قابل مشاهده
             Path crown=new Path();
-            crown.moveTo(a.left+dp(15),a.top+dp(5));
-            crown.cubicTo(a.left+a.width()*.27f,a.top+dp(1),
-                a.right-a.width()*.27f,a.top+dp(1),a.right-dp(15),a.top+dp(5));
+            crown.moveTo(a.left+dp(13),a.top+dp(6));
+            crown.cubicTo(a.left+w*.25f,a.top+dp(0),
+                a.right-w*.25f,a.top+dp(0),a.right-dp(13),a.top+dp(6));
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeWidth(dp(2.2f));
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setStrokeWidth(dp(2.6f));
             p.setShader(new LinearGradient(a.left,a.top,a.right,a.top,
-                new int[]{Color.argb(20,255,255,255),
-                    Color.argb(238,255,255,255),
-                    Color.argb(190,255,255,255),
-                    Color.argb(20,255,255,255)},
+                new int[]{Color.argb(30,255,255,255),
+                    Color.argb(255,255,255,255),
+                    Color.argb(224,255,255,255),
+                    Color.argb(35,255,255,255)},
                 null,Shader.TileMode.CLAMP));
             c.drawPath(crown,p);
 
-            // بازتاب ثانویه کوچک در گوشه بالا-چپ، بدون خطوط تزئینی وسط دکمه
-            p.setStyle(Paint.Style.FILL);
-            p.setShader(new RadialGradient(
-                a.left+a.width()*.22f,a.top+a.height()*.13f,
-                Math.max(dp(12),a.width()*.30f),
-                new int[]{Color.argb(112,255,255,255),
-                    Color.argb(28,255,255,255),Color.TRANSPARENT},
-                null,Shader.TileMode.CLAMP));
-            c.drawOval(new RectF(a.left+dp(4),a.top+dp(2),
-                a.left+a.width()*.55f,a.top+a.height()*.38f),p);
-
-            // لبه کریستالی بیرونی و لبه داخلی تیره‌تر برای ضخامت
+            // لبه کریستالی بیرونی با درخشش سفید
             p.setShader(null);
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(dp(1.8f));
-            p.setColor(Color.argb(178,255,255,255));
-            c.drawRoundRect(new RectF(a.left+dp(.8f),a.top+dp(.8f),
-                a.right-dp(.8f),a.bottom-dp(.8f)),radius,radius,p);
+            p.setStrokeWidth(dp(2.0f));
+            p.setColor(Color.argb(220,255,255,255));
+            c.drawRoundRect(new RectF(a.left+dp(1),a.top+dp(1),
+                a.right-dp(1),a.bottom-dp(1)),
+                Math.max(0,radius-dp(1)),Math.max(0,radius-dp(1)),p);
 
-            p.setStrokeWidth(dp(1.0f));
-            p.setColor(Color.argb(75,35,42,58));
-            c.drawRoundRect(new RectF(a.left+dp(2.1f),a.top+dp(2.1f),
-                a.right-dp(2.1f),a.bottom-dp(2.1f)),
-                Math.max(0,radius-dp(1.3f)),Math.max(0,radius-dp(1.3f)),p);
+            // شکست داخلی تیره برای جدا شدن لبه شیشه از سطح رنگی دکمه
+            p.setStrokeWidth(dp(1.1f));
+            p.setColor(Color.argb(86,35,42,58));
+            c.drawRoundRect(new RectF(a.left+dp(2.5f),a.top+dp(2.5f),
+                a.right-dp(2.5f),a.bottom-dp(2.5f)),
+                Math.max(0,radius-dp(2)),Math.max(0,radius-dp(2)),p);
 
-            // نور منعکس‌شده در لبه پایین، برای حس گوی شیشه‌ای برجسته
+            // انعکاس پایینی کوتاه و ظریف برای نشان دادن انحنای گوی
             Path lowerRim=new Path();
             lowerRim.moveTo(a.left+dp(17),a.bottom-dp(5));
-            lowerRim.cubicTo(a.left+a.width()*.30f,a.bottom+dp(1),
-                a.right-a.width()*.30f,a.bottom+dp(1),a.right-dp(17),a.bottom-dp(5));
-            p.setStrokeWidth(dp(1.4f));
+            lowerRim.cubicTo(a.left+w*.30f,a.bottom+dp(1),
+                a.right-w*.30f,a.bottom+dp(1),a.right-dp(17),a.bottom-dp(5));
+            p.setStrokeWidth(dp(1.5f));
             p.setShader(new LinearGradient(a.left,a.bottom,a.right,a.bottom,
                 new int[]{Color.argb(0,255,255,255),
-                    Color.argb(118,255,255,255),Color.argb(0,255,255,255)},
+                    Color.argb(155,255,255,255),
+                    Color.argb(0,255,255,255)},
                 null,Shader.TileMode.CLAMP));
             c.drawPath(lowerRim,p);
 
