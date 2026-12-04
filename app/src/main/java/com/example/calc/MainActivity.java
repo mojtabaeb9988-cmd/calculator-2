@@ -10,7 +10,6 @@ import android.net.Uri;
 import android.provider.Settings;
 import android.view.WindowManager;
 import android.util.Rational;
-import android.util.Base64;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.view.*;
@@ -18,7 +17,6 @@ import android.view.animation.*;
 import android.widget.*;
 import android.animation.*;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.math.BigDecimal;
@@ -684,9 +682,6 @@ public class MainActivity extends Activity {
     class Keypad extends View{
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         Paint glowPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        java.util.HashMap<String,Bitmap> photoGlassCache=new java.util.HashMap<>();
-        Bitmap photoGlassAtlasCache;
-        Paint photoGlassPaint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);
         String down="";
         float touchX=0f, touchY=0f;
         String activeKey="";
@@ -825,266 +820,87 @@ public class MainActivity extends Activity {
         boolean oper(String s){
             return "+−×÷".contains(s);
         }
-        Bitmap photoGlassAtlas(){
-            if(photoGlassAtlasCache!=null && !photoGlassAtlasCache.isRecycled())return photoGlassAtlasCache;
-            try(java.io.InputStream input=getAssets().open("photo_glass_atlas.webp")){
-                photoGlassAtlasCache=BitmapFactory.decodeStream(input);
-                return photoGlassAtlasCache;
-            }catch(Exception ignored){
-                return null;
-            }
-        }
-        Bitmap photoGlassBitmap(String key){
-            Bitmap cached=photoGlassCache.get(key);
-            if(cached!=null && !cached.isRecycled())return cached;
-            Bitmap atlas=photoGlassAtlas();
-            if(atlas==null)return null;
-            int index;
-            switch(key){
-                case "AC": index=0; break;
-                case "⌫": index=1; break;
-                case "%": index=2; break;
-                case "÷": index=3; break;
-                case "7": index=4; break;
-                case "8": index=5; break;
-                case "9": index=6; break;
-                case "×": index=7; break;
-                case "4": index=8; break;
-                case "5": index=9; break;
-                case "6": index=10; break;
-                case "−": index=11; break;
-                case "1": index=12; break;
-                case "2": index=13; break;
-                case "3": index=14; break;
-                case "+": index=15; break;
-                case "0": index=16; break;
-                case ".": index=17; break;
-                case "=": index=18; break;
-                default: return null;
-            }
-            int[] widths={100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,174,74,156};
-            int[] heights={100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,88,78,90};
-            int col=index%4, row=index/4;
-            int width=widths[index], height=heights[index];
-            int left=col*174+(174-width)/2;
-            int top=row*100+(100-height)/2;
-            try{
-                Bitmap crop=Bitmap.createBitmap(atlas,left,top,width,height);
-                photoGlassCache.put(key,crop);
-                return crop;
-            }catch(Exception ignored){
-                return null;
-            }
-        }
-        boolean usePhotoGlass(){
-            return true;
-        }
-        void drawPhotoGlassKey(Canvas c,RectF a,String key){
-            Bitmap image=photoGlassBitmap(key);
-            if(image!=null && !image.isRecycled()){
-                photoGlassPaint.reset();
-                photoGlassPaint.setAntiAlias(true);
-                photoGlassPaint.setFilterBitmap(true);
-                photoGlassPaint.setDither(true);
-                c.drawBitmap(image,null,a,photoGlassPaint);
-                return;
-            }
-            // Scientific-only keys are not present in the reference atlas.
-            // Keep them functional and legible with the existing glass renderer.
-            drawKeyGlass(c,a,key);
-            drawPhotoGlassLabel(c,a,key);
-        }
-        void drawPhotoGlassLabel(Canvas c,RectF a,String s){
-            p.reset();
-            p.setAntiAlias(true);
-            p.setTextAlign(Paint.Align.CENTER);
-            p.setTypeface(Typeface.create("sans-serif-medium",0));
-            float size=a.height()*.40f;
-            if(s.matches("[0-9]"))size=a.height()*.70f;
-            if(s.equals("."))size=a.height()*.90f;
-            if(s.equals("="))size=a.height()*.58f;
-            if(s.equals("sin")||s.equals("cos")||s.equals("tan")||
-               s.equals("ln")||s.equals("log")||s.equals("x²")||
-               s.equals("π")||s.equals("√"))size=a.height()*.34f;
-            if(oper(s))size=a.height()*.73f;
-            p.setTextSize(size);
-            if(s.equals("=")){
-                p.setColor(Color.WHITE);
-                p.setShadowLayer(dp(1.2f),0,dp(1),Color.argb(90,130,45,0));
-            }else if(oper(s)){
-                p.setShader(new LinearGradient(a.left,a.top,a.right,a.bottom,
-                    DEEP,LIGHT,Shader.TileMode.CLAMP));
-            }else{
-                p.setColor(DARK);
-            }
-            Paint.FontMetrics f=p.getFontMetrics();
-            c.drawText(s,a.centerX(),a.centerY()-(f.ascent+f.descent)/2,p);
-            p.setShader(null);
-            p.clearShadowLayer();
-        }
-        void drawKeyGlass(Canvas c,RectF a,String key){
-            final float w=a.width(), h=a.height();
-            final float radius=h*.5f;
-            final boolean orange=key.equals("=");
-            final float d=getResources().getDisplayMetrics().density;
-            Path shape=new Path();
-            shape.addRoundRect(a,radius,radius,Path.Direction.CW);
-            p.reset();
-            p.setAntiAlias(true);
-            p.setColor(Color.WHITE);
-            p.setShadowLayer(dp(8),dp(1),dp(4),Color.argb(76,74,78,105));
-            c.drawRoundRect(new RectF(a.left+dp(1),a.top+dp(1),a.right-dp(1),a.bottom-dp(1)),radius,radius,p);
-            p.clearShadowLayer();
-            c.save();
-            c.clipPath(shape);
-            if(!orange){
-                p.setStyle(Paint.Style.FILL);
-                p.setShader(new LinearGradient(a.left,a.top,a.left,a.bottom,
-                    new int[]{
-                        Color.argb(248,255,255,255),
-                        Color.argb(220,250,250,255),
-                        Color.argb(184,239,240,249),
-                        Color.argb(142,218,221,235)
-                    },new float[]{0f,.34f,.72f,1f},Shader.TileMode.CLAMP));
-                c.drawRoundRect(a,radius,radius,p);
-            }else{
-                p.setShader(new LinearGradient(a.left,a.top,a.left,a.bottom,
-                    new int[]{
-                        Color.argb(48,255,255,255),
-                        Color.argb(12,255,255,255),
-                        Color.argb(0,255,255,255),
-                        Color.argb(36,120,35,0)
-                    },new float[]{0f,.34f,.72f,1f},Shader.TileMode.CLAMP));
-                c.drawRoundRect(a,radius,radius,p);
-            }
-            p.setShader(new RadialGradient(a.left+w*.48f,a.top+h*.30f,Math.max(w,h)*.76f,
-                new int[]{Color.argb(0,35,42,65),Color.argb(0,35,42,65),
-                    orange?Color.argb(0,75,20,0):Color.argb(24,83,91,125),
-                    orange?Color.argb(74,110,35,0):Color.argb(74,94,101,137)},
-                new float[]{0f,.52f,.79f,1f},Shader.TileMode.CLAMP));
-            c.drawRoundRect(a,radius,radius,p);
-            Path broad=new Path();
-            broad.moveTo(a.left+dp(8),a.top+h*.25f);
-            broad.cubicTo(a.left+w*.12f,a.top-dp(5),a.right-w*.12f,a.top-dp(5),a.right-dp(8),a.top+h*.25f);
-            broad.cubicTo(a.right-w*.25f,a.top+h*.40f,a.left+w*.25f,a.top+h*.40f,a.left+dp(8),a.top+h*.25f);
-            broad.close();
-            p.setShader(new LinearGradient(a.left,a.top,a.left,a.top+h*.43f,
-                new int[]{
-                    Color.argb(orange?235:248,255,255,255),
-                    Color.argb(orange?164:205,255,255,255),
-                    Color.argb(orange?54:78,255,255,255),
-                    Color.argb(0,255,255,255)
-                },new float[]{0f,.30f,.72f,1f},Shader.TileMode.CLAMP));
-            c.drawPath(broad,p);
-            p.setShader(new RadialGradient(a.left+w*.22f,a.top+h*.16f,Math.max(dp(12),w*.27f),
-                new int[]{Color.argb(orange?190:210,255,255,255),
-                    Color.argb(orange?88:112,255,255,255),Color.argb(0,255,255,255)},
-                new float[]{0f,.42f,1f},Shader.TileMode.CLAMP));
-            c.drawOval(new RectF(a.left+dp(3),a.top+dp(2),a.left+w*.58f,a.top+h*.48f),p);
-            Path glint=new Path();
-            glint.moveTo(a.left+dp(13),a.top+h*.20f);
-            glint.cubicTo(a.left+dp(8),a.top+h*.02f,a.left+w*.28f,a.top+dp(3),a.left+w*.48f,a.top+dp(4));
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeJoin(Paint.Join.ROUND);
-            p.setStrokeWidth(dp(2.1f));
-            p.setShader(new LinearGradient(a.left,a.top,a.left+w*.55f,a.top+h*.12f,
-                new int[]{Color.argb(190,255,255,255),Color.argb(248,255,255,255),Color.argb(40,255,255,255)},
-                null,Shader.TileMode.CLAMP));
-            c.drawPath(glint,p);
-            p.setShader(null);
-            p.setStrokeWidth(dp(1.25f));
-            p.setColor(Color.argb(225,255,255,255));
-            c.drawRoundRect(new RectF(a.left+dp(1.1f),a.top+dp(1.1f),a.right-dp(1.1f),a.bottom-dp(1.1f)),
-                radius-dp(1.1f),radius-dp(1.1f),p);
-            p.setStrokeWidth(dp(.8f));
-            p.setColor(orange?Color.argb(62,120,40,0):Color.argb(48,111,119,153));
-            c.drawRoundRect(new RectF(a.left+dp(3.0f),a.top+dp(3.0f),a.right-dp(3.0f),a.bottom-dp(3.0f)),
-                Math.max(0,radius-dp(3)),Math.max(0,radius-dp(3)),p);
-            Path lower=new Path();
-            lower.moveTo(a.left+dp(15),a.bottom-dp(7));
-            lower.cubicTo(a.left+w*.30f,a.bottom+dp(1),a.right-w*.30f,a.bottom+dp(1),a.right-dp(15),a.bottom-dp(7));
-            p.setStrokeWidth(dp(1.3f));
-            p.setShader(new LinearGradient(a.left,a.bottom,a.right,a.bottom,
-                new int[]{Color.argb(0,255,255,255),Color.argb(150,255,255,255),Color.argb(0,255,255,255)},
-                null,Shader.TileMode.CLAMP));
-            c.drawPath(lower,p);
-            c.restore();
-            p.setShader(null);
-            p.clearShadowLayer();
-            p.setStyle(Paint.Style.FILL);
-        }
+
+
+
         protected void onDraw(Canvas c){
+
             RectF board=new RectF(
                 dp(5),dp(2),
                 getWidth()-dp(5),
                 getHeight()-dp(2)
             );
-            p.reset();
-            p.setAntiAlias(true);
-            p.setDither(true);
-            p.setColor(Color.rgb(247,247,253));
-            p.setShadowLayer(dp(13),0,dp(5),Color.argb(52,91,91,128));
-            c.drawRoundRect(board,dp(27),dp(27),p);
+
+            p.setColor(Color.rgb(247,240,228));
+            p.setShadowLayer(
+                dp(8),0,dp(3),
+                Color.argb(65,105,90,75)
+            );
+
+            c.drawRoundRect(board,dp(24),dp(24),p);
+
             p.clearShadowLayer();
-            p.setShader(new LinearGradient(0,board.top,0,board.bottom,
-                new int[]{Color.rgb(255,255,255),Color.rgb(247,247,253),Color.rgb(235,235,246)},
-                new float[]{0f,.52f,1f},Shader.TileMode.CLAMP));
-            c.drawRoundRect(board,dp(27),dp(27),p);
-            p.setShader(null);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(dp(2.0f));
-            p.setColor(Color.argb(238,255,255,255));
-            c.drawRoundRect(new RectF(board.left+dp(1.5f),board.top+dp(1.5f),board.right-dp(1.5f),board.bottom-dp(1.5f)),
-                dp(25.5f),dp(25.5f),p);
-            p.setStrokeWidth(dp(1.0f));
-            p.setColor(Color.argb(66,147,150,190));
-            c.drawRoundRect(new RectF(board.left+dp(3.5f),board.top+dp(3.5f),board.right-dp(3.5f),board.bottom-dp(3.5f)),
-                dp(23.5f),dp(23.5f),p);
-            p.setStyle(Paint.Style.FILL);
+
+            p.setShader(new LinearGradient(
+                0,0,0,getHeight(),
+                Color.rgb(255,252,245),
+                Color.rgb(239,230,215),
+                Shader.TileMode.CLAMP
+            ));
+
+            c.drawRoundRect(board,dp(24),dp(24),p);
+
+            // نور ابتدا روی زمینه رسم می‌شود؛ سپس سطح دکمه‌ها روی آن قرار می‌گیرد.
+            // به این ترتیب نور فقط از فاصله‌های بین دکمه‌ها دیده می‌شود.
             drawFingerGlow(c,board);
-            for(int pass=0;pass<6;pass++){
+
+            for(int pass=0;pass<5;pass++){
+
                 for(int r=0;r<keys.length;r++){
+
                     for(int j=0;j<keys[r].length;j++){
+
                         String s=keys[r][j];
                         RectF a=rect(r,j);
-                        if(usePhotoGlass()){
-                            if(pass==4)drawPhotoGlassKey(c,a,s);
-                            else if(pass==5)drawTouchGlow(c,a,s);
-                            continue;
-                        }
+
                         p.reset();
                         p.setAntiAlias(true);
                         p.setStyle(Paint.Style.FILL);
+
                         if(pass==0){
+
                             p.setColor(BUTTON);
                             p.setShadowLayer(
-                                dp(9),dp(1),dp(4),
-                                Color.argb(88,91,91,128)
+                                dp(12),dp(3),dp(5),
+                                Color.argb(135,100,110,135)
                             );
+
                         }else if(pass==1){
+
                             p.setColor(BUTTON);
                             p.setShadowLayer(
-                                dp(5),-dp(1),-dp(1),Color.argb(170,255,255,255)
+                                dp(7),-dp(2),-dp(2),Color.WHITE
                             );
+
                         }else if(pass==2){
+
                             if(s.equals("="))
                                 p.setShader(new LinearGradient(
-                                    a.left,a.top,a.left,a.bottom,
-                                    new int[]{Color.rgb(255,151,28),Color.rgb(255,105,0),Color.rgb(238,75,0)},
-                                    new float[]{0f,.48f,1f},
+                                    a.left,a.top,a.right,a.bottom,
+                                    ORANGE,LIGHT,
                                     Shader.TileMode.CLAMP
                                 ));
                             else
                                 p.setColor(BUTTON);
+
                         }else if(pass==3){
+
                             p.setStyle(Paint.Style.STROKE);
                             p.setStrokeWidth(dp(1));
-                            p.setColor(Color.argb(92,150,153,184));
-                        }else if(pass==4){
-                            drawKeyGlass(c,a,s);
-                            continue;
+                            p.setColor(Color.rgb(231,220,205));
+
                         }else{
+
                             drawTouchGlow(c,a,s);
                             p.setShader(null);
                             p.clearShadowLayer();
@@ -1092,24 +908,31 @@ public class MainActivity extends Activity {
                             p.setTypeface(
                                 Typeface.create("sans-serif-medium",0)
                             );
+
                             float size=a.height()*.40f;
+
                             if(s.matches("[0-9]"))
                                 size=a.height()*.70f;
+
                             if(s.equals("."))
                                 size=a.height()*.90f;
+
                             if(s.equals("="))
                                 size=a.height()*.58f;
+
                             if(s.equals("sin")||s.equals("cos")||s.equals("tan")||
                                s.equals("ln")||s.equals("log")||s.equals("x²")||
                                s.equals("π")||s.equals("√"))
                                 size=a.height()*.34f;
+
                             if(oper(s))
                                 size=a.height()*.73f;
+
                             p.setTextSize(size);
-                            if(s.equals("=")){
-                                p.setColor(Color.WHITE);
-                                p.setShadowLayer(dp(1.2f),0,dp(1),Color.argb(90,130,45,0));
-                            }else if(oper(s))
+
+                            if(s.equals("="))
+                                p.setColor(BUTTON);
+                            else if(oper(s))
                                 p.setShader(new LinearGradient(
                                     a.left,a.top,a.right,a.bottom,
                                     DEEP,LIGHT,
@@ -1117,15 +940,18 @@ public class MainActivity extends Activity {
                                 ));
                             else
                                 p.setColor(DARK);
+
                             Paint.FontMetrics f=p.getFontMetrics();
+
                             c.drawText(
                                 s,a.centerX(),
                                 a.centerY()-(f.ascent+f.descent)/2,
                                 p
                             );
-                            p.clearShadowLayer();
+
                             continue;
                         }
+
                         c.drawRoundRect(
                             a,a.height()/2,a.height()/2,p
                         );
