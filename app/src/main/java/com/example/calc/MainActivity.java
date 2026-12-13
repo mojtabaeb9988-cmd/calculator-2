@@ -131,6 +131,7 @@ public class MainActivity extends Activity {
     boolean waitingOverlayPermission=false;
     boolean restoreRequested=false;
     boolean pendingThemeRecreate=false;
+    TextView brandC;
     int dp(float v){
         return (int)(v*getResources().getDisplayMetrics().density+.5f);
     }
@@ -185,11 +186,14 @@ public class MainActivity extends Activity {
         LinearLayout line=new LinearLayout(this);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER);
+        line.setClipChildren(false);
+        line.setClipToPadding(false);
         Typeface face=Typeface.create("sans-serif-black",Typeface.NORMAL);
         for(int i=0;i<word.length();i++){
             TextView letter=new TextView(this);
             letter.setText(String.valueOf(word.charAt(i)));
             letter.setTextColor(orangeFirst && i==0 ? Color.rgb(255,145,0) : Color.rgb(12,16,20));
+            if(orangeFirst && i==0) brandC=letter;
             letter.setTextSize(43);
             letter.setTypeface(face);
             letter.setIncludeFontPadding(false);
@@ -213,52 +217,70 @@ public class MainActivity extends Activity {
             if(Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             decor.setSystemUiVisibility(flags);
         }
-        FrameLayout splash=new FrameLayout(this);
-        splash.setBackgroundColor(Color.WHITE);
+        FrameLayout transition=new FrameLayout(this);
+        transition.setBackgroundColor(Color.WHITE);
+        transition.setClipChildren(false);
+        transition.setClipToPadding(false);
+
         LinearLayout logo=new LinearLayout(this);
         logo.setOrientation(LinearLayout.VERTICAL);
         logo.setGravity(Gravity.CENTER);
+        logo.setClipChildren(false);
+        logo.setClipToPadding(false);
         logo.addView(makeBrandWord("Premium",false));
         LinearLayout second=makeBrandWord("Calculator",true);
         LinearLayout.LayoutParams secondLp=new LinearLayout.LayoutParams(-2,-2);
         secondLp.topMargin=-dp(3);
         logo.addView(second,secondLp);
         FrameLayout.LayoutParams logoLp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER);
-        splash.addView(logo,logoLp);
+        transition.addView(logo,logoLp);
         logo.setScaleX(.94f);
         logo.setScaleY(.94f);
         logo.animate().scaleX(1f).scaleY(1f).setStartDelay(100)
             .setDuration(850).setInterpolator(new DecelerateInterpolator()).start();
-        setContentView(splash);
+        setContentView(transition);
+
+        // Keep the complete logo visible for its original display time. Then place
+        // the real app underneath it and enlarge only the orange C as the camera target.
         new Handler(Looper.getMainLooper()).postDelayed(()->{
-            setContentView(appRoot);
+            if(isFinishing() || isDestroyed())return;
+            if(appRoot.getParent() instanceof ViewGroup)
+                ((ViewGroup)appRoot.getParent()).removeView(appRoot);
+            transition.addView(appRoot,0,new FrameLayout.LayoutParams(-1,-1));
+            appRoot.setAlpha(0f);
+            appRoot.setScaleX(.90f);
+            appRoot.setScaleY(.90f);
+            appRoot.setTranslationY(dp(24));
+            appRoot.setPivotX(transition.getWidth()/2f);
+            appRoot.setPivotY(transition.getHeight()/2f);
             applySystemBarTheme();
-            animateCameraIntoCalculator();
-        },3000);
-    }
-    void animateCameraIntoCalculator(){
-        // A single camera-like push through the orange C; no other page animations are changed.
-        if(pages!=null){
-            pages.post(()->{
-                pages.setPivotX(pages.getWidth()*0.24f);
-                pages.setPivotY(pages.getHeight()*0.53f);
-                pages.setCameraDistance(dp(1800));
-                pages.setScaleX(3.35f);
-                pages.setScaleY(3.35f);
-                pages.setAlpha(0.08f);
-                pages.animate().scaleX(1f).scaleY(1f).alpha(1f)
-                    .setDuration(920)
-                    .setInterpolator(new DecelerateInterpolator(1.7f))
-                    .start();
+
+            transition.post(()->{
+                if(brandC!=null){
+                    brandC.bringToFront();
+                    brandC.setPivotX(brandC.getWidth()/2f);
+                    brandC.setPivotY(brandC.getHeight()/2f);
+                    brandC.animate().scaleX(26f).scaleY(26f)
+                        .setDuration(1050)
+                        .setInterpolator(new AccelerateInterpolator(1.25f))
+                        .start();
+                }
+                appRoot.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                    .translationY(0f).setStartDelay(520).setDuration(850)
+                    .setInterpolator(new DecelerateInterpolator(1.7f)).start();
+                logo.animate().alpha(0f).setStartDelay(1120).setDuration(260)
+                    .withEndAction(()->{
+                        if(appRoot.getParent() instanceof ViewGroup)
+                            ((ViewGroup)appRoot.getParent()).removeView(appRoot);
+                        setContentView(appRoot);
+                        applySystemBarTheme();
+                        appRoot.setAlpha(1f);
+                        appRoot.setScaleX(1f);
+                        appRoot.setScaleY(1f);
+                        appRoot.setTranslationY(0f);
+                    }).start();
             });
-        }
-        if(bar!=null){
-            bar.setAlpha(0f);
-            bar.setTranslationY(dp(16));
-            bar.animate().alpha(1f).translationY(0f)
-                .setStartDelay(260).setDuration(560)
-                .setInterpolator(new DecelerateInterpolator(1.5f)).start();
-        }
+        },3000);
     }
     void animateAppEntrance(){
         if(pages!=null){
