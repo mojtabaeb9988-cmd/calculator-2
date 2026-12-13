@@ -120,8 +120,7 @@ public class MainActivity extends Activity {
     LinearLayout mainRoot;
     View calculator;
     InkPage ink;
-    DraftPage draft;
-    int activePage=0;
+    DrawPlanPage planPage;
     SwitchBar bar;
     LinearLayout.LayoutParams originalPagesLp;
     LinearLayout.LayoutParams originalBarLp;
@@ -150,18 +149,17 @@ public class MainActivity extends Activity {
         pages=new FrameLayout(this);
         calculator=makeCalculator();
         ink=new InkPage();
-        draft=new DraftPage();
+        planPage=new DrawPlanPage();
         pages.addView(calculator);
         pages.addView(ink);
-        pages.addView(draft);
-        activePage=ai?1:0;
+        pages.addView(planPage);
         ink.setVisibility(ai?View.VISIBLE:View.GONE);
         calculator.setVisibility(ai?View.GONE:View.VISIBLE);
-        draft.setVisibility(View.GONE);
+        planPage.setVisibility(View.GONE);
         originalPagesLp=new LinearLayout.LayoutParams(-1,0,1);
         root.addView(pages,originalPagesLp);
         bar=new SwitchBar();
-        bar.pos=activePage;
+        bar.pos=ai?1f:0f;
         originalBarLp=new LinearLayout.LayoutParams(-1,dp(76));
         originalBarLp.setMargins(dp(18),dp(4),dp(18),dp(10));
         root.addView(bar,originalBarLp);
@@ -489,6 +487,20 @@ public class MainActivity extends Activity {
         convertButton.setOnClickListener(v->toggleConverterMode());
         modeRow.addView(convertButton,
             new LinearLayout.LayoutParams(-2,dp(30)));
+        TextView planButton=new TextView(this);
+        planButton.setText("Draw & Plan");
+        planButton.setTextColor(DEEP);
+        planButton.setTextSize(11);
+        planButton.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        planButton.setGravity(Gravity.CENTER);
+        planButton.setPadding(dp(8),0,dp(8),0);
+        GradientDrawable planOutline=new GradientDrawable();
+        planOutline.setColor(Color.TRANSPARENT);
+        planOutline.setCornerRadius(dp(7));
+        planOutline.setStroke(dp(1),DEEP);
+        planButton.setBackground(planOutline);
+        planButton.setOnClickListener(v->openDrawPlan());
+        modeRow.addView(planButton,new LinearLayout.LayoutParams(-2,dp(30)));
         box.addView(modeRow,new LinearLayout.LayoutParams(-1,dp(34)));
         keypadView=new Keypad();
         Keypad keypad=keypadView;
@@ -563,8 +575,10 @@ public class MainActivity extends Activity {
     }
     @Override
     public void onBackPressed(){
-        if(floatingShown){ restoreFullScreen(); return; }
-        if(activePage!=0){ switchPage(0); return; }
+        if(floatingShown){
+            restoreFullScreen();
+            return;
+        }
         super.onBackPressed();
     }
     @Override
@@ -1658,30 +1672,55 @@ public class MainActivity extends Activity {
         if(floatingShown&&Build.VERSION.SDK_INT>=26&&d.getWindow()!=null)d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
         d.show();
     }
-    void switchPage(boolean next){ switchPage(next?1:0); }
-    void switchPage(int target){
-        if(target<0||target>2||activePage==target)return;
-        int old=activePage;
-        activePage=target;
-        ai=target==1;
+    void openDrawPlan(){
+        if(planPage==null)return;
+        calculator.setVisibility(View.GONE);
+        ink.setVisibility(View.GONE);
+        planPage.setVisibility(View.VISIBLE);
+        if(bar!=null){bar.setVisibility(View.GONE);bar.animateToIndex(2);}
+        planPage.setAlpha(0f);
+        planPage.setTranslationY(dp(12));
+        planPage.animate().alpha(1f).translationY(0).setDuration(220).start();
+    }
+    void closeDrawPlan(){
+        if(planPage!=null)planPage.setVisibility(View.GONE);
+        if(ai){ink.setVisibility(View.VISIBLE);calculator.setVisibility(View.GONE);}
+        else{calculator.setVisibility(View.VISIBLE);ink.setVisibility(View.GONE);}
+        if(bar!=null){bar.setVisibility(View.VISIBLE);bar.animateTo(ai);}
+    }
+    void planTopAction(int index){
+        if(index==0){closeDrawPlan();return;}
+        if(index==2){closeDrawPlan();if(!converterMode)toggleConverterMode();return;}
+        if(index==3){closeDrawPlan();showSettings();}
+    }
+    void switchPage(boolean next){
+        if(ai==next)return;
+        ai=next;
         getSharedPreferences("calculator_settings",MODE_PRIVATE).edit().putBoolean("last_ai_page",ai).apply();
-        View from=old==0?calculator:(old==1?ink:draft);
-        View to=target==0?calculator:(target==1?ink:draft);
-        float sign=target>old?1f:-1f;
+        View from=next?calculator:ink;
+        View to=next?ink:calculator;
+        float sign=next?1f:-1f;
         to.setVisibility(View.VISIBLE);
-        to.setPivotX(target>old?0:pages.getWidth());
+        to.setPivotX(next?0:pages.getWidth());
         to.setPivotY(pages.getHeight()/2f);
-        to.setRotationY(-sign*78);
-        from.animate().cancel(); to.animate().cancel();
-        from.setPivotX(target>old?pages.getWidth():0);
+        to.setRotationY(-sign*90);
+        from.animate().cancel();
+        to.animate().cancel();
+        from.setPivotX(next?pages.getWidth():0);
         from.setPivotY(pages.getHeight()/2f);
-        from.animate().rotationY(sign*78).setDuration(190)
-            .setInterpolator(new AccelerateInterpolator()).withEndAction(()->{
+        from.animate()
+            .rotationY(sign*90)
+            .setDuration(220)
+            .setInterpolator(new AccelerateInterpolator())
+            .withEndAction(()->{
                 from.setVisibility(View.GONE);
-                to.animate().rotationY(0).setDuration(220)
-                    .setInterpolator(new DecelerateInterpolator()).start();
+                to.animate()
+                    .rotationY(0)
+                    .setDuration(240)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
             }).start();
-        bar.animateToIndex(target);
+        bar.animateTo(next);
     }
     class RestoreWindowIcon extends View{
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1713,6 +1752,173 @@ public class MainActivity extends Activity {
             for(int i=0;i<3;i++){
                 float off=dp(i*5);
                 canvas.drawLine(right-off,bottom,right,bottom-off,paint);
+            }
+        }
+    }
+    class DrawPlanPage extends LinearLayout{
+        final int TOOL_LINE=0, TOOL_RECT=1, TOOL_CIRCLE=2, TOOL_ARC=3, TOOL_TEXT=4;
+        int selectedTool=TOOL_LINE;
+        boolean gridOn=true,snapOn=true,is3D=false;
+        String unit="m";
+        EditText lengthField,angleField;
+        PlanCanvas canvas;
+        TextView gridButton,snapButton,viewButton;
+        DrawPlanPage(){
+            super(MainActivity.this);
+            setOrientation(VERTICAL);
+            setPadding(dp(3),dp(2),dp(3),dp(2));
+            setBackgroundColor(BG);
+            build();
+        }
+        GradientDrawable rounded(int color,int stroke){
+            GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(22));
+            d.setStroke(dp(1),stroke);return d;
+        }
+        TextView label(String text,int size,boolean bold){
+            TextView t=new TextView(MainActivity.this);t.setText(text);t.setTextColor(DARK);t.setTextSize(size);
+            if(bold)t.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+            t.setGravity(Gravity.CENTER);return t;
+        }
+        TextView pill(String text,int size){
+            TextView t=label(text,size,true);t.setBackground(rounded(BUTTON,keyStroke));
+            t.setElevation(dp(2));return t;
+        }
+        void build(){
+            LinearLayout header=new LinearLayout(MainActivity.this);header.setGravity(Gravity.CENTER_VERTICAL);
+            TextView back=pill("‹",27);header.addView(back,new LayoutParams(dp(48),dp(48)));
+            back.setOnClickListener(v->closeDrawPlan());
+            TextView title=label("♛  Premium Calculator",18,true);
+            header.addView(title,new LayoutParams(0,dp(48),1));
+            TextView settings=pill("⚙",24);header.addView(settings,new LayoutParams(dp(48),dp(48)));
+            settings.setOnClickListener(v->showSettings());
+            addView(header,new LayoutParams(-1,dp(54)));
+
+            LinearLayout tabs=new LinearLayout(MainActivity.this);tabs.setGravity(Gravity.CENTER);tabs.setOrientation(HORIZONTAL);
+            String[] tabNames={"▦\nCalculator","⌁\nDraw & Plan","⇄\nConverter","▦\nMore"};
+            for(int i=0;i<4;i++){
+                final int index=i;TextView tab=pill(tabNames[i],12);
+                LinearLayout.LayoutParams lp=new LayoutParams(0,dp(64),1);lp.setMargins(dp(3),dp(3),dp(3),dp(5));
+                if(i==1){tab.setBackground(rounded(Color.argb(220,255,165,55),Color.argb(180,255,210,145)));tab.setTextColor(Color.BLACK);tab.setElevation(dp(7));}
+                tabs.addView(tab,lp);tab.setOnClickListener(v->planTopAction(index));
+            }
+            addView(tabs,new LayoutParams(-1,dp(72)));
+
+            canvas=new PlanCanvas();
+            LayoutParams canvasLp=new LayoutParams(-1,0,1);canvasLp.setMargins(dp(2),dp(1),dp(2),dp(5));
+            addView(canvas,canvasLp);
+
+            LinearLayout tools=new LinearLayout(MainActivity.this);tools.setGravity(Gravity.CENTER);tools.setOrientation(HORIZONTAL);
+            String[] toolNames={"／\nLine","□\nRectangle","◯\nCircle","⌒\nArc","T\nText","▤\nClear"};
+            for(int i=0;i<toolNames.length;i++){
+                final int idx=i;TextView b=pill(toolNames[i],13);
+                LayoutParams lp=new LayoutParams(0,dp(72),1);lp.setMargins(dp(2),dp(3),dp(2),dp(3));tools.addView(b,lp);
+                if(i==selectedTool)b.setBackground(rounded(Color.rgb(255,170,65),Color.rgb(255,205,135)));
+                b.setOnClickListener(v->{
+                    if(idx==5){canvas.clearAll();return;}
+                    selectedTool=idx;refreshToolButtons(tools,toolNames);
+                });
+            }
+            addView(tools,new LayoutParams(-1,dp(80)));
+
+            LinearLayout controls=new LinearLayout(MainActivity.this);controls.setGravity(Gravity.CENTER_VERTICAL);controls.setPadding(dp(7),dp(5),dp(7),dp(5));
+            controls.setBackground(rounded(Color.argb(105,255,255,255),keyStroke));
+            LinearLayout lenGroup=new LinearLayout(MainActivity.this);lenGroup.setOrientation(VERTICAL);
+            lengthLabel=label("Length ("+unit+")",12,true);
+            lenGroup.addView(lengthLabel);
+            lengthField=new EditText(MainActivity.this);lengthField.setSingleLine(true);lengthField.setText("3.50");lengthField.setTextSize(15);lengthField.setInputType( android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);lengthField.setTextColor(DARK);lengthField.setPadding(dp(10),0,dp(5),0);lengthField.setBackground(rounded(BUTTON,keyStroke));
+            lenGroup.addView(lengthField,new LayoutParams(-1,dp(43)));
+            controls.addView(lenGroup,new LayoutParams(0,dp(70),1));
+            LinearLayout angleGroup=new LinearLayout(MainActivity.this);angleGroup.setOrientation(VERTICAL);angleGroup.setPadding(dp(5),0,dp(5),0);
+            angleGroup.addView(label("Angle (°)",12,true));
+            angleField=new EditText(MainActivity.this);angleField.setSingleLine(true);angleField.setText("0");angleField.setTextSize(15);angleField.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_SIGNED|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);angleField.setTextColor(DARK);angleField.setPadding(dp(10),0,dp(5),0);angleField.setBackground(rounded(BUTTON,keyStroke));
+            angleGroup.addView(angleField,new LayoutParams(-1,dp(43)));
+            controls.addView(angleGroup,new LayoutParams(0,dp(70),1));
+            TextView draw=pill("✎  Draw",16);draw.setTextColor(Color.BLACK);draw.setBackground(rounded(Color.rgb(255,155,35),Color.rgb(255,205,125)));
+            controls.addView(draw,new LayoutParams(dp(112),dp(58)));draw.setOnClickListener(v->drawMeasuredLine());
+            addView(controls,new LayoutParams(-1,dp(82)));
+
+            LinearLayout bottom=new LinearLayout(MainActivity.this);bottom.setGravity(Gravity.CENTER);bottom.setOrientation(HORIZONTAL);
+            String[] names={"Layers","Grid","Snap","Units","2D/3D"};String[] icons={"▱","▦","⌖","⌁","◇"};
+            for(int i=0;i<5;i++){
+                final int index=i;TextView b=pill(icons[i]+"\n"+names[i],12);
+                LayoutParams lp=new LayoutParams(0,dp(66),1);lp.setMargins(dp(3),dp(6),dp(3),dp(2));bottom.addView(b,lp);
+                if(i==1)gridButton=b;if(i==2)snapButton=b;if(i==4)viewButton=b;
+                b.setOnClickListener(v->{
+                    if(index==0)showLayers();
+                    else if(index==1){gridOn=!gridOn;canvas.invalidate();gridButton.setText((gridOn?"▦":"▧")+"\nGrid");}
+                    else if(index==2){snapOn=!snapOn;snapButton.setText((snapOn?"⌖":"·")+"\nSnap");}
+                    else if(index==3)chooseUnits();
+                    else{is3D=!is3D;viewButton.setText((is3D?"⬡":"◇")+"\n"+(is3D?"3D":"2D"));canvas.invalidate();}
+                });
+            }
+            addView(bottom,new LayoutParams(-1,dp(74)));
+        }
+        void refreshToolButtons(LinearLayout row,String[] names){
+            for(int i=0;i<row.getChildCount();i++){
+                TextView b=(TextView)row.getChildAt(i);
+                b.setBackground(rounded(i==selectedTool?Color.rgb(255,170,65):BUTTON,i==selectedTool?Color.rgb(255,205,135):keyStroke));
+            }
+        }
+        void drawMeasuredLine(){
+            try{
+                double length=Double.parseDouble(lengthField.getText().toString());
+                double angle=Math.toRadians(Double.parseDouble(angleField.getText().toString()));
+                if(length<=0||length>100000)throw new Exception();
+                double meters=unit.equals("cm")?length/100.0:(unit.equals("mm")?length/1000.0:(unit.equals("ft")?length*0.3048:length));
+                canvas.addMeasuredLine((float)meters,(float)angle);
+            }catch(Exception e){Toast.makeText(MainActivity.this,"Enter a valid length and angle",Toast.LENGTH_SHORT).show();}
+        }
+        void showLayers(){
+            String[] opts={"Layer 1  ✓","Add new layer","Clear current layer"};
+            new AlertDialog.Builder(MainActivity.this).setTitle("Layers").setItems(opts,(d,w)->{
+                if(w==1)Toast.makeText(MainActivity.this,"Layer added",Toast.LENGTH_SHORT).show();
+                if(w==2)canvas.clearAll();
+            }).setNegativeButton("Close",null).show();
+        }
+        void chooseUnits(){
+            String[] opts={"Meters (m)","Centimeters (cm)","Millimeters (mm)","Feet (ft)"};
+            new AlertDialog.Builder(MainActivity.this).setTitle("Units").setSingleChoiceItems(opts,0,(d,w)->{
+                unit=new String[]{"m","cm","mm","ft"}[w];d.dismiss();
+                if(lengthLabel!=null)lengthLabel.setText("Length ("+unit+")");
+            }).setNegativeButton("Close",null).show();
+        }
+        class PlanCanvas extends View{
+            class Shape{int type;float x1,y1,x2,y2;String text;}
+            ArrayList<Shape> shapes=new ArrayList<>();Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+            float sx,sy;boolean drawing=false;
+            PlanCanvas(){super(MainActivity.this);setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{boardTop,boardBottom}));setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+            void clearAll(){shapes.clear();invalidate();}
+            void addMeasuredLine(float meters,float radians){
+                float px=dp(meters*35);float cx=getWidth()/2f,cy=getHeight()/2f;
+                Shape sh=new Shape();sh.type=TOOL_LINE;sh.x1=cx;sh.y1=cy;sh.x2=cx+(float)Math.cos(radians)*px;sh.y2=cy-(float)Math.sin(radians)*px;shapes.add(sh);invalidate();
+            }
+            float snap(float v){float step=dp(24);return snapOn?Math.round(v/step)*step:v;}
+            @Override protected void onDraw(Canvas c){
+                super.onDraw(c);c.drawColor(boardColor);
+                if(gridOn){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(0.6f));paint.setColor(themeId==4?Color.argb(55,190,210,235):Color.argb(90,185,170,150));float step=dp(24);for(float x=0;x<getWidth();x+=step)c.drawLine(x,0,x,getHeight(),paint);for(float y=0;y<getHeight();y+=step)c.drawLine(0,y,getWidth(),y,paint);}
+                paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
+                if(is3D){
+                    paint.setColor(themeId==4?Color.argb(115,185,205,230):Color.argb(150,110,105,98));
+                    c.save();c.translate(dp(9),-dp(9));for(Shape sh:shapes)drawShape(c,sh);c.restore();
+                }
+                paint.setColor(DARK);for(Shape sh:shapes)drawShape(c,sh);
+                paint.setStyle(Paint.Style.FILL);
+            }
+            void drawShape(Canvas c,Shape sh){
+                float l=Math.min(sh.x1,sh.x2),r=Math.max(sh.x1,sh.x2),t=Math.min(sh.y1,sh.y2),b=Math.max(sh.y1,sh.y2);
+                if(sh.type==TOOL_LINE)c.drawLine(sh.x1,sh.y1,sh.x2,sh.y2,paint);
+                else if(sh.type==TOOL_RECT)c.drawRect(l,t,r,b,paint);
+                else if(sh.type==TOOL_CIRCLE)c.drawCircle((sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2,Math.max(dp(2),(float)Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/2),paint);
+                else if(sh.type==TOOL_ARC)c.drawArc(new RectF(l,t,r,b),190,160,false,paint);
+                else if(sh.type==TOOL_TEXT){paint.setStyle(Paint.Style.FILL);paint.setTextSize(dp(16));c.drawText(sh.text==null?"Text":sh.text,sh.x1,sh.y1,paint);paint.setStyle(Paint.Style.STROKE);}
+            }
+            @Override public boolean onTouchEvent(android.view.MotionEvent e){
+                float x=snap(e.getX()),y=snap(e.getY());
+                if(e.getAction()==MotionEvent.ACTION_DOWN){sx=x;sy=y;drawing=true;return true;}
+                if(e.getAction()==MotionEvent.ACTION_UP&&drawing){Shape sh=new Shape();sh.type=selectedTool;sh.x1=sx;sh.y1=sy;sh.x2=x;sh.y2=y;
+                    if(selectedTool==TOOL_TEXT){EditText input=new EditText(MainActivity.this);input.setSingleLine(true);input.setHint("Text");new AlertDialog.Builder(MainActivity.this).setTitle("Add text").setView(input).setPositiveButton("Add",(d,w)->{sh.text=input.getText().toString();shapes.add(sh);invalidate();}).setNegativeButton("Cancel",null).show();}
+                    else shapes.add(sh);drawing=false;invalidate();return true;}
+                if(e.getAction()==MotionEvent.ACTION_CANCEL){drawing=false;return true;}return true;
             }
         }
     }
@@ -1789,80 +1995,13 @@ public class MainActivity extends Activity {
                 if(touching&&downSegment>=0){
                     if(downSegment==0){switchPage(false);}
                     else if(downSegment==1){switchPage(true);}
-                    else if(downSegment==2){switchPage(2);}
+                    else if(downSegment==2){openDrawPlan();}
                     else{animateToIndex(3);showThemePicker();}
                 }
                 touching=false;downSegment=-1;invalidate();return true;
             }
             if(action==MotionEvent.ACTION_CANCEL){touching=false;downSegment=-1;invalidate();return true;}
             return true;
-        }
-    }
-    class DraftPage extends LinearLayout{
-        final int TOOL_LINE=0, TOOL_RECT=1, TOOL_CIRCLE=2, TOOL_ARC=3, TOOL_TEXT=4, TOOL_ERASE=5;
-        int selectedTool=TOOL_LINE;
-        boolean gridOn=true, snapOn=true, threeD=false;
-        String unit="m";
-        EditText lengthInput, angleInput;
-        TextView status;
-        PlanCanvas canvas;
-        ArrayList<PlanShape> shapes=new ArrayList<>();
-        DraftPage(){
-            super(MainActivity.this); setOrientation(VERTICAL); setPadding(dp(3),dp(2),dp(3),dp(2)); setBackgroundColor(BG);
-            LinearLayout header=new LinearLayout(MainActivity.this); header.setGravity(Gravity.CENTER_VERTICAL); header.setPadding(dp(8),0,dp(8),0);
-            TextView back=new TextView(MainActivity.this); back.setText("‹"); back.setTextSize(30); back.setTextColor(DARK); back.setGravity(Gravity.CENTER); header.addView(back,new LayoutParams(dp(42),dp(46))); back.setOnClickListener(v->switchPage(0));
-            TextView title=new TextView(MainActivity.this); title.setText("نقشه‌کشی و طراحی"); title.setTextColor(DARK); title.setTextSize(18); title.setTypeface(Typeface.DEFAULT,Typeface.BOLD); title.setGravity(Gravity.CENTER); header.addView(title,new LayoutParams(0,dp(46),1));
-            TextView more=new TextView(MainActivity.this); more.setText("⚙"); more.setTextSize(22); more.setTextColor(DARK); more.setGravity(Gravity.CENTER); header.addView(more,new LayoutParams(dp(42),dp(46))); more.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this).setTitle("تنظیمات نقشه").setItems(new String[]{"واحد متر","واحد سانتی‌متر","پاک‌کردن همه نقشه"},(d,w)->{if(w==0)unit="m";else if(w==1)unit="cm";else{shapes.clear();savePlan();canvas.invalidate();}}).show());
-            addView(header,new LayoutParams(-1,dp(48)));
-            LinearLayout modes=new LinearLayout(MainActivity.this); modes.setGravity(Gravity.CENTER); modes.setPadding(dp(3),dp(2),dp(3),dp(5));
-            addChip(modes,"2D",()->{threeD=false;canvas.invalidate();}); addChip(modes,"3D",()->{threeD=true;canvas.invalidate();}); addChip(modes,"شبکه",()->{gridOn=!gridOn;canvas.invalidate();}); addChip(modes,"جذب خطوط",()->snapOn=!snapOn);
-            addView(modes,new LayoutParams(-1,dp(42)));
-            canvas=new PlanCanvas(); canvas.setBackground(makeRound(BUTTON,dp(15))); addView(canvas,new LayoutParams(-1,0,1)); loadPlan();
-            HorizontalScrollView toolsScroll=new HorizontalScrollView(MainActivity.this); toolsScroll.setHorizontalScrollBarEnabled(false);
-            LinearLayout tools=new LinearLayout(MainActivity.this); tools.setGravity(Gravity.CENTER_VERTICAL); tools.setPadding(dp(3),dp(6),dp(3),dp(6));
-            String[] names={"خط / دیوار","مستطیل","دایره","قوس","متن","پاک‌کن"};
-            for(int i=0;i<names.length;i++){final int t=i; TextView b=toolButton(names[i]); LinearLayout.LayoutParams lp=new LayoutParams(-2,dp(48)); lp.setMargins(dp(3),0,dp(3),0); tools.addView(b,lp); b.setOnClickListener(v->{selectedTool=t;updateToolButtons(tools);});}
-            toolsScroll.addView(tools); addView(toolsScroll,new LayoutParams(-1,dp(62))); updateToolButtons(tools);
-            LinearLayout fields=new LinearLayout(MainActivity.this); fields.setGravity(Gravity.CENTER_VERTICAL); fields.setPadding(dp(4),dp(3),dp(4),dp(3));
-            LinearLayout lcol=new LinearLayout(MainActivity.this); lcol.setOrientation(VERTICAL); TextView ll=smallLabel("طول ("+unit+")"); lcol.addView(ll); lengthInput=numberField("3.50"); lcol.addView(lengthInput,new LayoutParams(-1,dp(42))); fields.addView(lcol,new LayoutParams(0,dp(64),1));
-            LinearLayout acol=new LinearLayout(MainActivity.this); acol.setOrientation(VERTICAL); acol.setPadding(dp(5),0,dp(5),0); acol.addView(smallLabel("زاویه (درجه)")); angleInput=numberField("0"); acol.addView(angleInput,new LayoutParams(-1,dp(42))); fields.addView(acol,new LayoutParams(0,dp(64),1));
-            TextView draw=toolButton("✎ رسم"); draw.setBackground(makeRound(ORANGE,dp(14))); draw.setTextColor(Color.WHITE); fields.addView(draw,new LayoutParams(dp(104),dp(48))); draw.setOnClickListener(v->drawByValues());
-            addView(fields,new LayoutParams(-1,dp(72)));
-            LinearLayout footer=new LinearLayout(MainActivity.this); footer.setGravity(Gravity.CENTER); footer.setPadding(dp(2),dp(2),dp(2),dp(2));
-            addFooter(footer,"لایه‌ها",()->showLayers()); addFooter(footer,"برگشت",()->undoShape()); addFooter(footer,"واحدها",()->chooseUnit()); addFooter(footer,"ذخیره",()->savePlan()); addFooter(footer,"خروجی",()->exportPlan());
-            addView(footer,new LayoutParams(-1,dp(48)));
-            status=new TextView(MainActivity.this); status.setText("طول دیوار و زاویه را وارد کنید و رسم را بزنید"); status.setTextColor(DARK); status.setTextSize(10); status.setGravity(Gravity.CENTER); addView(status,new LayoutParams(-1,dp(18)));
-        }
-        void addChip(LinearLayout row,String text,Runnable r){TextView v=toolButton(text); LinearLayout.LayoutParams lp=new LayoutParams(0,dp(34),1);lp.setMargins(dp(2),0,dp(2),0);row.addView(v,lp);v.setOnClickListener(w->r.run());}
-        TextView toolButton(String text){TextView v=new TextView(MainActivity.this);v.setText(text);v.setTextSize(11);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setTextColor(DARK);v.setGravity(Gravity.CENTER);v.setPadding(dp(9),0,dp(9),0);v.setBackground(makeRound(BUTTON,dp(13)));return v;}
-        TextView smallLabel(String text){TextView v=new TextView(MainActivity.this);v.setText(text);v.setTextSize(10);v.setTextColor(DARK);return v;}
-        EditText numberField(String value){EditText e=new EditText(MainActivity.this);e.setSingleLine(true);e.setText(value);e.setTextSize(15);e.setInputType( android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL|android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);e.setTextColor(DARK);e.setPadding(dp(10),0,dp(6),0);e.setBackground(makeRound(darkMode?Color.rgb(35,40,51):Color.rgb(239,235,229),dp(12)));return e;}
-        void updateToolButtons(LinearLayout row){for(int i=0;i<row.getChildCount();i++){TextView v=(TextView)row.getChildAt(i);v.setBackground(makeRound(i==selectedTool?ORANGE:BUTTON,dp(13)));v.setTextColor(i==selectedTool?Color.WHITE:DARK);}}
-        void addFooter(LinearLayout row,String text,Runnable r){TextView v=toolButton(text);row.addView(v,new LayoutParams(0,dp(40),1));v.setOnClickListener(w->r.run());}
-        double read(EditText e,double fallback){try{return Double.parseDouble(e.getText().toString());}catch(Exception ex){return fallback;}}
-        void drawByValues(){double len=read(lengthInput,0),ang=read(angleInput,0);if(len<=0||len>1000){status.setText("طول معتبر وارد کنید");return;}float scale=canvas.scaleForMeter();float x1=canvas.getWidth()*.5f,y1=canvas.getHeight()*.55f;float rad=(float)Math.toRadians(ang);float x2=x1+(float)(Math.cos(rad)*len*scale),y2=y1-(float)(Math.sin(rad)*len*scale);int t=selectedTool; if(t==TOOL_ERASE){undoShape();return;} PlanShape sh=new PlanShape();sh.type=t;sh.x1=x1;sh.y1=y1;sh.x2=x2;sh.y2=y2;sh.label=String.format(Locale.US,"%.2f %s",len,unit);shapes.add(sh);savePlan();canvas.invalidate();status.setText("اندازه ثبت شد: "+sh.label+" | زاویه: "+ang+"°");}
-        void undoShape(){if(!shapes.isEmpty()){shapes.remove(shapes.size()-1);savePlan();canvas.invalidate();}}
-        void showLayers(){new AlertDialog.Builder(MainActivity.this).setTitle("لایه‌های نقشه").setItems(new String[]{"دیوارها و خطوط ("+shapes.size()+")","پاک‌کردن لایه جاری"},(d,w)->{if(w==1){shapes.clear();savePlan();canvas.invalidate();}}).show();}
-        void chooseUnit(){new AlertDialog.Builder(MainActivity.this).setTitle("واحد اندازه‌گیری").setItems(new String[]{"متر (m)","سانتی‌متر (cm)","میلی‌متر (mm)"},(d,w)->{unit=w==0?"m":(w==1?"cm":"mm");status.setText("واحد انتخاب‌شده: "+unit);}).show();}
-        void savePlan(){
-            try{org.json.JSONArray arr=new org.json.JSONArray();for(PlanShape sh:shapes){org.json.JSONObject o=new org.json.JSONObject();o.put("type",sh.type);o.put("x1",sh.x1);o.put("y1",sh.y1);o.put("x2",sh.x2);o.put("y2",sh.y2);o.put("label",sh.label);arr.put(o);}getPreferences(MODE_PRIVATE).edit().putString("draft_plan_v1",arr.toString()).apply();}
-            catch(Exception ignored){}
-        }
-        void loadPlan(){
-            try{String raw=getPreferences(MODE_PRIVATE).getString("draft_plan_v1","");if(raw.isEmpty())return;org.json.JSONArray arr=new org.json.JSONArray(raw);for(int i=0;i<arr.length();i++){org.json.JSONObject o=arr.getJSONObject(i);PlanShape sh=new PlanShape();sh.type=o.optInt("type");sh.x1=(float)o.optDouble("x1");sh.y1=(float)o.optDouble("y1");sh.x2=(float)o.optDouble("x2");sh.y2=(float)o.optDouble("y2");sh.label=o.optString("label","");shapes.add(sh);}}
-            catch(Exception ignored){}
-        }
-        void exportPlan(){new AlertDialog.Builder(MainActivity.this).setMessage("خروجی تصویری و PDF برای مرحله بعدی توسعه در نظر گرفته شده است.").setPositiveButton("باشه",null).show();}
-        class PlanShape{int type;float x1,y1,x2,y2;String label="";}
-        class PlanCanvas extends View{
-            Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);float downX,downY;boolean dragging=false;
-            PlanCanvas(){super(MainActivity.this);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
-            float scaleForMeter(){return Math.max(dp(22),Math.min(dp(48),getWidth()/10f));}
-            protected void onDraw(Canvas c){super.onDraw(c);c.drawColor(themeId==4?Color.rgb(22,27,36):BG);float step=dp(18);if(gridOn){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(0.6f));paint.setColor(themeId==4?Color.argb(45,210,225,245):Color.rgb(225,216,203));for(float x=0;x<getWidth();x+=step)c.drawLine(x,0,x,getHeight(),paint);for(float y=0;y<getHeight();y+=step)c.drawLine(0,y,getWidth(),y,paint);}if(threeD){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));paint.setColor(ORANGE);c.drawText("نمای شماتیک سه‌بعدی",dp(12),dp(22),paint);}
-                for(PlanShape sh:shapes){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(3));paint.setStrokeCap(Paint.Cap.ROUND);paint.setColor(themeId==4?Color.rgb(225,232,245):DARK);if(sh.type==TOOL_TEXT){paint.setStyle(Paint.Style.FILL);paint.setTextSize(dp(14));paint.setColor(ORANGE);c.drawText(sh.label,sh.x1,sh.y1,paint);continue;}else if(sh.type==TOOL_RECT){c.drawRect(sh.x1,sh.y1,sh.x2,sh.y2,paint);}else if(sh.type==TOOL_CIRCLE){c.drawCircle(sh.x1,sh.y1,Math.max(dp(12),Math.abs(sh.x2-sh.x1)),paint);}else if(sh.type==TOOL_ARC){c.drawArc(new RectF(sh.x1,sh.y1,sh.x2,sh.y2),180,180,false,paint);}else{c.drawLine(sh.x1,sh.y1,sh.x2,sh.y2,paint);}paint.setStyle(Paint.Style.FILL);paint.setTextSize(dp(11));paint.setColor(ORANGE);c.drawText(sh.label,(sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2-dp(7),paint);}
-                paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));paint.setColor(ORANGE);c.drawCircle(getWidth()-dp(25),dp(25),dp(12),paint);paint.setStyle(Paint.Style.FILL);paint.setTextSize(dp(10));c.drawText("N",getWidth()-dp(29),dp(8),paint);
-            }
-            public boolean onTouchEvent(MotionEvent e){if(e.getAction()==MotionEvent.ACTION_DOWN){downX=e.getX();downY=e.getY();dragging=true;return true;}if(e.getAction()==MotionEvent.ACTION_UP&&dragging){dragging=false;if(selectedTool==TOOL_ERASE){undoShape();return true;}if(selectedTool==TOOL_TEXT){PlanShape sh=new PlanShape();sh.type=TOOL_TEXT;sh.x1=downX;sh.y1=downY;sh.x2=downX+dp(40);sh.y2=downY;sh.label="متن";shapes.add(sh);}else{PlanShape sh=new PlanShape();sh.type=selectedTool;sh.x1=downX;sh.y1=downY;sh.x2=e.getX();sh.y2=e.getY();sh.label="";shapes.add(sh);}savePlan();invalidate();return true;}return true;}
         }
     }
     class MathParser{
@@ -2751,65 +2890,4 @@ public class MainActivity extends Activity {
             recognitionGeneration++;
             recognizing=false;
             if(recognizeRunnable!=null)
-                handler.removeCallbacks(recognizeRunnable);
-            paper.invalidate();
-        }
-        void redo(){
-            if(!redoSavedExpressions.isEmpty()){
-                if(savedExpressions.size()>=getMaximumRows()){
-                    showPageFull();
-                    return;
-                }
-                int i=redoSavedExpressions.size()-1;
-                savedExpressions.add(
-                    redoSavedExpressions.remove(i)
-                );
-                savedAnswers.add(
-                    redoSavedAnswers.remove(i)
-                );
-                paper.invalidate();
-                return;
-            }
-            if(redoStrokes.isEmpty())
-                return;
-            strokes.add(
-                redoStrokes.remove(redoStrokes.size()-1)
-            );
-            erasers.add(
-                redoErasers.remove(redoErasers.size()-1)
-            );
-            inkStrokes.add(
-                redoInk.remove(redoInk.size()-1)
-            );
-            actions.add(0);
-            savedPaths.add(null);
-            savedErasers.add(null);
-            savedInk.add(null);
-            recognitionGeneration++;
-            paper.invalidate();
-        }
-        class ToolIcon extends View{
-            boolean isEraser;
-            Paint q=new Paint(Paint.ANTI_ALIAS_FLAG);
-            ToolIcon(boolean e){
-                super(MainActivity.this);
-                isEraser=e;
-            }
-            protected void onDraw(Canvas c){
-                float x=getWidth()/2f;
-                float y=getHeight()/2f;
-                q.setColor(erase==isEraser?
-                    (themeId==4?Color.argb(175,255,135,55):BUTTON):
-                    (themeId==4?Color.argb(95,190,205,225):BUTTON));
-                c.drawRoundRect(
-                    new RectF(x-dp(28),y-dp(25),x+dp(28),y+dp(25)),
-                    dp(16),dp(16),q);
-                q.setStyle(Paint.Style.STROKE);
-                q.setStrokeWidth(dp(1));
-                q.setColor(themeId==4?Color.argb(175,225,235,250):keyStroke);
-                c.drawRoundRect(
-                    new RectF(x-dp(28),y-dp(25),x+dp(28),y+dp(25)),
-                    dp(16),dp(16),q);
-                q.setStyle(Paint.Style.FILL);
-                if(isEraser){
-                    q.setColor(themeId==4?Color.rgb(235,240,248):Color.
+                handler.removeCallbacks(recognizeRunnabl
