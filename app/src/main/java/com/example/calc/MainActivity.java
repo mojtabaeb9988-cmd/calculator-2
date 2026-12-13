@@ -217,11 +217,26 @@ public class MainActivity extends Activity {
             if(Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             decor.setSystemUiVisibility(flags);
         }
+
         FrameLayout transition=new FrameLayout(this);
         transition.setBackgroundColor(Color.WHITE);
         transition.setClipChildren(false);
         transition.setClipToPadding(false);
 
+        // The app stays underneath the logo so the complete interface is revealed together.
+        if(appRoot.getParent() instanceof ViewGroup)
+            ((ViewGroup)appRoot.getParent()).removeView(appRoot);
+        transition.addView(appRoot,new FrameLayout.LayoutParams(-1,-1));
+        appRoot.setAlpha(0f);
+        appRoot.setScaleX(.90f);
+        appRoot.setScaleY(.90f);
+        appRoot.setTranslationY(dp(24));
+
+        // A full-screen camera layer zooms toward the real position of the orange C.
+        // The letter itself is never enlarged or distorted independently.
+        FrameLayout logoLayer=new FrameLayout(this);
+        logoLayer.setClipChildren(false);
+        logoLayer.setClipToPadding(false);
         LinearLayout logo=new LinearLayout(this);
         logo.setOrientation(LinearLayout.VERTICAL);
         logo.setGravity(Gravity.CENTER);
@@ -232,44 +247,59 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams secondLp=new LinearLayout.LayoutParams(-2,-2);
         secondLp.topMargin=-dp(3);
         logo.addView(second,secondLp);
-        FrameLayout.LayoutParams logoLp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER);
-        transition.addView(logo,logoLp);
-        logo.setScaleX(.94f);
-        logo.setScaleY(.94f);
-        logo.animate().scaleX(1f).scaleY(1f).setStartDelay(100)
-            .setDuration(850).setInterpolator(new DecelerateInterpolator()).start();
+        logoLayer.addView(logo,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
+        transition.addView(logoLayer,new FrameLayout.LayoutParams(-1,-1));
+
+        CrystalPassView crystal=new CrystalPassView(this);
+        crystal.setAlpha(0f);
+        transition.addView(crystal,new FrameLayout.LayoutParams(-1,-1));
         setContentView(transition);
 
-        // Keep the complete logo visible for its original display time. Then place
-        // the real app underneath it and enlarge only the orange C as the camera target.
         new Handler(Looper.getMainLooper()).postDelayed(()->{
             if(isFinishing() || isDestroyed())return;
-            if(appRoot.getParent() instanceof ViewGroup)
-                ((ViewGroup)appRoot.getParent()).removeView(appRoot);
-            transition.addView(appRoot,0,new FrameLayout.LayoutParams(-1,-1));
-            appRoot.setAlpha(0f);
-            appRoot.setScaleX(.90f);
-            appRoot.setScaleY(.90f);
-            appRoot.setTranslationY(dp(24));
-            appRoot.setPivotX(transition.getWidth()/2f);
-            appRoot.setPivotY(transition.getHeight()/2f);
             applySystemBarTheme();
+            logoLayer.post(()->{
+                if(isFinishing() || isDestroyed())return;
 
-            transition.post(()->{
-                if(brandC!=null){
-                    brandC.bringToFront();
-                    brandC.setPivotX(brandC.getWidth()/2f);
-                    brandC.setPivotY(brandC.getHeight()/2f);
-                    brandC.animate().scaleX(26f).scaleY(26f)
-                        .setDuration(1050)
-                        .setInterpolator(new AccelerateInterpolator(1.25f))
-                        .start();
+                float pivotX=logoLayer.getWidth()/2f;
+                float pivotY=logoLayer.getHeight()/2f;
+                if(brandC!=null && brandC.getWidth()>0 && brandC.getHeight()>0){
+                    int[] cPos=new int[2];
+                    int[] layerPos=new int[2];
+                    brandC.getLocationOnScreen(cPos);
+                    logoLayer.getLocationOnScreen(layerPos);
+                    pivotX=cPos[0]-layerPos[0]+brandC.getWidth()/2f;
+                    pivotY=cPos[1]-layerPos[1]+brandC.getHeight()/2f;
                 }
+                logoLayer.setPivotX(pivotX);
+                logoLayer.setPivotY(pivotY);
+                logoLayer.setCameraDistance(dp(1800));
+                float cameraShiftX=logoLayer.getWidth()/2f-pivotX;
+                float cameraShiftY=logoLayer.getHeight()/2f-pivotY;
+
+                // Move the actual C to the screen center while the whole logo is magnified.
+                // Cinematic camera push-in, followed by a luminous crystal-glass pass.
+                logoLayer.animate().translationX(cameraShiftX).translationY(cameraShiftY)
+                    .scaleX(15f).scaleY(15f)
+                    .setDuration(1500)
+                    .setInterpolator(new AccelerateInterpolator(1.35f)).start();
+
+                ValueAnimator glassAnimator=ValueAnimator.ofFloat(0f,1f);
+                glassAnimator.setDuration(1500);
+                glassAnimator.setInterpolator(new DecelerateInterpolator(1.1f));
+                glassAnimator.addUpdateListener(a->{
+                    crystal.setProgress((Float)a.getAnimatedValue());
+                    crystal.setAlpha((float)a.getAnimatedValue());
+                });
+                glassAnimator.start();
+
                 appRoot.animate().alpha(1f).scaleX(1f).scaleY(1f)
                     .translationY(0f).setStartDelay(520).setDuration(850)
                     .setInterpolator(new DecelerateInterpolator(1.7f)).start();
-                logo.animate().alpha(0f).setStartDelay(1120).setDuration(260)
+
+                logoLayer.animate().alpha(0f).setStartDelay(1120).setDuration(300)
                     .withEndAction(()->{
+                        if(isFinishing() || isDestroyed())return;
                         if(appRoot.getParent() instanceof ViewGroup)
                             ((ViewGroup)appRoot.getParent()).removeView(appRoot);
                         setContentView(appRoot);
@@ -281,6 +311,60 @@ public class MainActivity extends Activity {
                     }).start();
             });
         },3000);
+    }
+
+    // Animated translucent crystal lens with orange and electric-blue reflections.
+    class CrystalPassView extends View{
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        float progress=0f;
+        CrystalPassView(android.content.Context context){super(context);setLayerType(View.LAYER_TYPE_HARDWARE,null);}
+        void setProgress(float value){progress=value;invalidate();}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            if(progress<=0f)return;
+            float w=getWidth(),h=getHeight();
+            float cx=w*.5f,cy=h*.5f;
+            float max=Math.max(w,h)*.78f;
+            float radius=dp(35)+max*progress;
+            int save=canvas.save();
+
+            // Soft blue and orange light blooming through the glass.
+            paint.setShader(new RadialGradient(cx-w*.17f,cy-h*.12f,
+                Math.max(dp(40),radius*.72f),
+                new int[]{Color.argb((int)(105*(1f-progress*.35f)),85,185,255),
+                    Color.argb((int)(42*(1f-progress*.25f)),40,125,220),Color.TRANSPARENT},
+                null,Shader.TileMode.CLAMP));
+            canvas.drawRect(0,0,w,h,paint);
+            paint.setShader(new RadialGradient(cx+w*.19f,cy+h*.12f,
+                Math.max(dp(35),radius*.58f),
+                new int[]{Color.argb((int)(105*(1f-progress*.35f)),255,145,55),
+                    Color.argb((int)(38*(1f-progress*.25f)),255,95,25),Color.TRANSPARENT},
+                null,Shader.TileMode.CLAMP));
+            canvas.drawRect(0,0,w,h,paint);
+            paint.setShader(null);
+
+            // Expanding glass rings and fine refracted edges.
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1.5f));
+            paint.setColor(Color.argb((int)(125*(1f-progress*.45f)),225,245,255));
+            canvas.drawCircle(cx,cy,radius*.48f,paint);
+            paint.setStrokeWidth(dp(2f));
+            paint.setColor(Color.argb((int)(115*(1f-progress*.5f)),75,170,245));
+            canvas.drawCircle(cx,cy,radius*.64f,paint);
+            paint.setStrokeWidth(dp(2f));
+            paint.setColor(Color.argb((int)(115*(1f-progress*.5f)),255,145,65));
+            canvas.drawCircle(cx,cy,radius*.78f,paint);
+
+            // Diagonal crystal reflections sweep across the screen.
+            paint.setStrokeWidth(dp(2.2f));
+            paint.setColor(Color.argb((int)(150*(1f-progress)),210,240,255));
+            canvas.drawLine(-w*.15f,cy+radius*.35f,w*.72f,cy-radius*.72f,paint);
+            paint.setStrokeWidth(dp(1.5f));
+            paint.setColor(Color.argb((int)(145*(1f-progress)),255,160,85));
+            canvas.drawLine(w*.28f,cy+radius*.78f,w*1.12f,cy-radius*.28f,paint);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.restoreToCount(save);
+        }
     }
     void animateAppEntrance(){
         if(pages!=null){
