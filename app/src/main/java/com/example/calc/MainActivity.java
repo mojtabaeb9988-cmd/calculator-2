@@ -199,11 +199,11 @@ public class MainActivity extends Activity {
             letter.setGravity(Gravity.CENTER);
             line.addView(letter,new LinearLayout.LayoutParams(-2,-2));
             letter.setCameraDistance(dp(1200));
-            final long delay=i*55L;
+            final long delay=i*25L;
             letter.setRotationY(-85f);
             letter.setAlpha(0f);
             letter.postDelayed(()->letter.animate().alpha(1f).rotationY(0f)
-                .setDuration(620).setInterpolator(new DecelerateInterpolator(1.6f)).start(),delay+120);
+                .setDuration(340).setInterpolator(new DecelerateInterpolator(1.6f)).start(),delay+60);
         }
         return line;
     }
@@ -269,11 +269,11 @@ public class MainActivity extends Activity {
 
                 // A slower cinematic push-in makes the full title readable while approaching.
                 logoLayer.animate().scaleX(10.5f).scaleY(10.5f)
-                    .setDuration(2050)
+                    .setDuration(520)
                     .setInterpolator(new AccelerateInterpolator(1.15f)).start();
 
                 ValueAnimator glassAnimator=ValueAnimator.ofFloat(0f,1f);
-                glassAnimator.setDuration(2050);
+                glassAnimator.setDuration(520);
                 glassAnimator.setInterpolator(new DecelerateInterpolator(1.05f));
                 glassAnimator.addUpdateListener(a->{
                     float value=(Float)a.getAnimatedValue();
@@ -283,7 +283,7 @@ public class MainActivity extends Activity {
                 glassAnimator.start();
 
                 // Hold the crystal crossing briefly, then hand over to the app's own entrance.
-                logoLayer.animate().alpha(0f).setStartDelay(1780).setDuration(420)
+                logoLayer.animate().alpha(0f).setStartDelay(380).setDuration(140)
                     .withEndAction(()->{
                         if(isFinishing() || isDestroyed())return;
                         if(appRoot.getParent() instanceof ViewGroup)
@@ -294,7 +294,7 @@ public class MainActivity extends Activity {
                         animateAppEntrance();
                     }).start();
             });
-        },3500);
+        },650);
     }
 
     // Animated translucent crystal lens with orange and electric-blue reflections.
@@ -356,22 +356,24 @@ public class MainActivity extends Activity {
                 View child=pages.getChildAt(i);
                 if(child.getVisibility()!=View.VISIBLE)continue;
                 child.setAlpha(0f);
-                child.setScaleX(.88f);
-                child.setScaleY(.88f);
-                child.setTranslationY(dp(24));
+                // Start much farther away, then rush forward into its normal position.
+                child.setScaleX(.58f);
+                child.setScaleY(.58f);
+                child.setTranslationY(dp(46));
                 child.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                    .translationY(0f).setStartDelay(180+i*110L).setDuration(1050)
-                    .setInterpolator(new DecelerateInterpolator(1.55f)).start();
+                    .translationY(0f).setStartDelay(65+i*30L).setDuration(430)
+                    .setInterpolator(new DecelerateInterpolator(1.8f)).start();
             }
         }
         if(bar!=null){
             bar.setAlpha(0f);
-            bar.setScaleX(.90f);
-            bar.setScaleY(.90f);
-            bar.setTranslationY(dp(28));
+            // The bottom switch bar also approaches from farther away, slightly after the keypad.
+            bar.setScaleX(.62f);
+            bar.setScaleY(.62f);
+            bar.setTranslationY(dp(52));
             bar.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
-                .setStartDelay(420).setDuration(950)
-                .setInterpolator(new DecelerateInterpolator(1.55f)).start();
+                .setStartDelay(95).setDuration(450)
+                .setInterpolator(new DecelerateInterpolator(1.8f)).start();
         }
     }
 
@@ -1111,7 +1113,20 @@ public class MainActivity extends Activity {
                                     ORANGE,LIGHT,
                                     Shader.TileMode.CLAMP
                                 ));
-                            else
+                            else if(themeId==1){
+                                // Clear glossy iOS glass: bright upper reflection
+                                // with a translucent cool-blue lower edge.
+                                p.setShader(new LinearGradient(
+                                    0,a.top,0,a.bottom,
+                                    new int[]{
+                                        Color.argb(220,255,255,255),
+                                        Color.argb(150,230,244,255),
+                                        Color.argb(112,155,190,222)
+                                    },
+                                    new float[]{0f,.42f,1f},
+                                    Shader.TileMode.CLAMP
+                                ));
+                            }else
                                 p.setColor(BUTTON);
 
                         }else if(pass==3){
