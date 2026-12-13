@@ -579,6 +579,10 @@ public class MainActivity extends Activity {
             restoreFullScreen();
             return;
         }
+        if(planPage!=null && planPage.getVisibility()==View.VISIBLE){
+            closeDrawPlan();
+            return;
+        }
         super.onBackPressed();
     }
     @Override
@@ -1677,7 +1681,7 @@ public class MainActivity extends Activity {
         calculator.setVisibility(View.GONE);
         ink.setVisibility(View.GONE);
         planPage.setVisibility(View.VISIBLE);
-        if(bar!=null){bar.setVisibility(View.GONE);bar.animateToIndex(2);}
+        if(bar!=null){bar.setVisibility(View.VISIBLE);bar.animateToIndex(2);}
         planPage.setAlpha(0f);
         planPage.setTranslationY(dp(12));
         planPage.animate().alpha(1f).translationY(0).setDuration(220).start();
@@ -2887,7 +2891,4 @@ public class MainActivity extends Activity {
                 erasers=new ArrayList<>(oldE);
                 inkStrokes=new ArrayList<>(oldInk);
             }
-            recognitionGeneration++;
-            recognizing=false;
-            if(recognizeRunnable!=null)
-                handler.removeCallbacks(recognizeRunnabl
+            recognitionGeneratio
