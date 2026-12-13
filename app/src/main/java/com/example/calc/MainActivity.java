@@ -1767,6 +1767,7 @@ public class MainActivity extends Activity {
         EditText lengthField,angleField;
         PlanCanvas canvas;
         TextView gridButton,snapButton,viewButton;
+                TextView lengthLabel;
         DrawPlanPage(){
             super(MainActivity.this);
             setOrientation(VERTICAL);
