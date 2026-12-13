@@ -34,7 +34,10 @@ public class MainActivity extends Activity {
     boolean darkMode=false;
     boolean engineeringMode=false;
     Keypad keypadView;
+    LinearLayout converterPanel;
+    boolean converterMode=false;
     TextView engineeringToggle;
+    TextView convertToggle;
     void loadTheme(){
         darkMode=getSharedPreferences("calculator_settings",MODE_PRIVATE)
             .getBoolean("dark_mode",false);
@@ -259,7 +262,7 @@ public class MainActivity extends Activity {
         modeRow.setOrientation(LinearLayout.HORIZONTAL);
         modeRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         modeRow.setGravity(Gravity.CENTER_VERTICAL);
-        modeRow.setPadding(dp(18),0,0,0);
+        modeRow.setPadding(dp(18),0,dp(18),0);
         LinearLayout scientificGroup=new LinearLayout(this);
         scientificGroup.setOrientation(LinearLayout.HORIZONTAL);
         scientificGroup.setGravity(Gravity.CENTER);
@@ -294,6 +297,7 @@ public class MainActivity extends Activity {
             new LinearLayout.LayoutParams(-2,dp(30)));
         modeRow.addView(new Space(this),new LinearLayout.LayoutParams(0,1,1));
         TextView convertButton=new TextView(this);
+        convertToggle=convertButton;
         convertButton.setText("Convert");
         convertButton.setTextColor(DEEP);
         convertButton.setTextSize(12);
@@ -306,7 +310,7 @@ public class MainActivity extends Activity {
         convertOutline.setStroke(dp(1),DEEP);
         convertButton.setBackground(convertOutline);
         convertButton.setContentDescription("مبدل واحدها");
-        convertButton.setOnClickListener(v->showConverter());
+        convertButton.setOnClickListener(v->toggleConverterMode());
         modeRow.addView(convertButton,
             new LinearLayout.LayoutParams(-2,dp(30)));
         box.addView(modeRow,new LinearLayout.LayoutParams(-1,dp(34)));
@@ -314,6 +318,9 @@ public class MainActivity extends Activity {
         Keypad keypad=keypadView;
         keypad.setTranslationY(dp(6));
         box.addView(keypad,new LinearLayout.LayoutParams(-1,0,57));
+        converterPanel=createConverterPanel();
+        converterPanel.setVisibility(View.GONE);
+        box.addView(converterPanel,new LinearLayout.LayoutParams(-1,0,57));
         Signature signature=new Signature();
         signature.setTranslationY(dp(6));
         box.addView(signature,new LinearLayout.LayoutParams(-1,0,5));
@@ -1171,141 +1178,157 @@ public class MainActivity extends Activity {
         }catch(Exception ignored){}
         update();
     }
-    static class UnitPair {
-        String label,from,to;
-        double fromFactor,toFactor;
-        UnitPair(String label,String from,String to,double fromFactor,double toFactor){
-            this.label=label;this.from=from;this.to=to;
-            this.fromFactor=fromFactor;this.toFactor=toFactor;
+    static class UnitDef {
+        String name,group;
+        double factor,offset;
+        UnitDef(String name,String group,double factor){this(name,group,factor,0);}
+        UnitDef(String name,String group,double factor,double offset){
+            this.name=name;this.group=group;this.factor=factor;this.offset=offset;
         }
+        double toBase(double value){return value*factor+offset;}
+        double fromBase(double value){return (value-offset)/factor;}
     }
     String formatConversion(double value){
         if(Double.isNaN(value)||Double.isInfinite(value))return "—";
         return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
-    double convertUnit(double value,UnitPair pair){
-        if(pair.from.equals("°C"))return value*9d/5d+32d;
-        if(pair.from.equals("°F"))return (value-32d)*5d/9d;
-        return value*pair.fromFactor/pair.toFactor;
-    }
-    void showConverter(){
-        final UnitPair[] pairs={
-            new UnitPair("سانتی‌متر  →  متر","cm","m",0.01,1),
-            new UnitPair("سانتی‌متر  →  مایل","cm","mi",0.01,1609.344),
-            new UnitPair("سانتی‌متر  →  فوت","cm","ft",0.01,0.3048),
-            new UnitPair("متر  →  سانتی‌متر","m","cm",1,0.01),
-            new UnitPair("متر  →  مایل","m","mi",1,1609.344),
-            new UnitPair("متر  →  فوت","m","ft",1,0.3048),
-            new UnitPair("مایل  →  کیلومتر","mi","km",1609.344,1000),
-            new UnitPair("فوت  →  متر","ft","m",0.3048,1),
-            new UnitPair("کیلوگرم  →  پوند","kg","lb",1,0.45359237),
-            new UnitPair("پوند  →  کیلوگرم","lb","kg",0.45359237,1),
-            new UnitPair("گرم  →  کیلوگرم","g","kg",0.001,1),
-            new UnitPair("کیلوگرم  →  گرم","kg","g",1,0.001),
-            new UnitPair("سانتی‌گراد  →  فارنهایت","°C","°F",1,1),
-            new UnitPair("فارنهایت  →  سانتی‌گراد","°F","°C",1,1),
-            new UnitPair("لیتر  →  میلی‌لیتر","L","mL",1,0.001),
-            new UnitPair("لیتر  →  گالن آمریکا","L","gal",1,3.785411784),
-            new UnitPair("کیلومتر بر ساعت  →  مایل بر ساعت","km/h","mph",1,1.609344),
-            new UnitPair("مایل بر ساعت  →  کیلومتر بر ساعت","mph","km/h",1.609344,1),
-            new UnitPair("متر مربع  →  فوت مربع","m²","ft²",1,0.09290304),
-            new UnitPair("ساعت  →  دقیقه","h","min",60,1),
-            new UnitPair("دقیقه  →  ثانیه","min","s",60,1),
-            new UnitPair("روز  →  ساعت","day","h",24,1)
+    LinearLayout createConverterPanel(){
+        UnitDef[] units={
+            new UnitDef("سانتی‌متر","طول",0.01),
+            new UnitDef("متر","طول",1),
+            new UnitDef("مایل","طول",1609.344),
+            new UnitDef("فوت","طول",0.3048),
+            new UnitDef("کیلومتر","طول",1000),
+            new UnitDef("میلی‌متر","طول",0.001),
+            new UnitDef("اینچ","طول",0.0254),
+            new UnitDef("کیلوگرم","وزن",1),
+            new UnitDef("گرم","وزن",0.001),
+            new UnitDef("پوند","وزن",0.45359237),
+            new UnitDef("تن","وزن",1000),
+            new UnitDef("سانتی‌گراد","دما",1),
+            new UnitDef("فارنهایت","دما",5d/9d,-32d*5d/9d),
+            new UnitDef("کلوین","دما",1,-273.15),
+            new UnitDef("لیتر","حجم",1),
+            new UnitDef("میلی‌لیتر","حجم",0.001),
+            new UnitDef("گالن آمریکا","حجم",3.785411784),
+            new UnitDef("کیلومتر بر ساعت","سرعت",1),
+            new UnitDef("مایل بر ساعت","سرعت",1.609344),
+            new UnitDef("متر بر ثانیه","سرعت",3.6),
+            new UnitDef("متر مربع","مساحت",1),
+            new UnitDef("کیلومتر مربع","مساحت",1000000),
+            new UnitDef("فوت مربع","مساحت",0.09290304),
+            new UnitDef("ساعت","زمان",3600),
+            new UnitDef("دقیقه","زمان",60),
+            new UnitDef("ثانیه","زمان",1),
+            new UnitDef("روز","زمان",86400)
         };
-        LinearLayout content=new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(12),dp(4),dp(12),dp(4));
-        TextView hint=new TextView(this);
-        hint.setText("عدد را در کادر سمت راست وارد کن تا نتیجه همان‌جا نمایش داده شود.");
-        hint.setTextColor(DARK);
-        hint.setTextSize(12);
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(dp(4),dp(5),dp(4),dp(10));
-        content.addView(hint,new LinearLayout.LayoutParams(-1,-2));
-        ScrollView listScroll=new ScrollView(this);
-        listScroll.setFillViewport(false);
-        listScroll.setVerticalScrollBarEnabled(true);
-        LinearLayout list=new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        for(UnitPair pair:pairs){
-            LinearLayout card=new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(dp(9),dp(6),dp(9),dp(5));
-            GradientDrawable cardBg=new GradientDrawable();
-            cardBg.setColor(BUTTON);
-            cardBg.setCornerRadius(dp(10));
-            cardBg.setStroke(dp(1),darkMode?Color.rgb(72,80,96):Color.rgb(231,220,205));
-            card.setBackground(cardBg);
-            LinearLayout line=new LinearLayout(this);
-            line.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-            line.setGravity(Gravity.CENTER_VERTICAL);
-            TextView label=new TextView(this);
-            label.setText(pair.label);
-            label.setTextColor(DEEP);
-            label.setTextDirection(View.TEXT_DIRECTION_RTL);
-            label.setTextSize(12);
-            label.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
-            label.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
-            line.addView(label,new LinearLayout.LayoutParams(0,dp(42),1.25f));
-            EditText number=new EditText(this);
-            number.setSingleLine(true);
-            number.setTextSize(15);
-            number.setTextColor(DARK);
-            number.setHint("عدد");
-            number.setHintTextColor(darkMode?Color.LTGRAY:Color.GRAY);
-            number.setGravity(Gravity.CENTER);
-            number.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|
+        LinearLayout outer=new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setPadding(dp(9),dp(5),dp(9),dp(5));
+        GradientDrawable outerBg=new GradientDrawable();
+        outerBg.setColor(BUTTON);
+        outerBg.setCornerRadius(dp(14));
+        outerBg.setStroke(dp(1),darkMode?Color.rgb(72,80,96):Color.rgb(231,220,205));
+        outer.setBackground(outerBg);
+        TextView heading=new TextView(this);
+        heading.setText("مبدل واحدها  •  هر ردیف را تغییر بده");
+        heading.setTextColor(DEEP);
+        heading.setTextSize(12);
+        heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        heading.setGravity(Gravity.CENTER);
+        heading.setPadding(0,dp(2),0,dp(5));
+        outer.addView(heading,new LinearLayout.LayoutParams(-1,-2));
+        ScrollView sc=new ScrollView(this);
+        sc.setFillViewport(false);
+        sc.setVerticalScrollBarEnabled(true);
+        LinearLayout rows=new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        final EditText[] fields=new EditText[units.length];
+        final boolean[] syncing={false};
+        for(int i=0;i<units.length;i++){
+            final int index=i;
+            LinearLayout row=new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(5),0,dp(5),0);
+            TextView name=new TextView(this);
+            name.setText(units[i].name);
+            name.setTextColor(DARK);
+            name.setTextSize(13);
+            name.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            name.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
+            row.addView(name,new LinearLayout.LayoutParams(0,dp(34),1));
+            EditText field=new EditText(this);
+            fields[i]=field;
+            field.setSingleLine(true);
+            field.setTextSize(14);
+            field.setTextColor(DARK);
+            field.setHint("—");
+            field.setHintTextColor(darkMode?Color.LTGRAY:Color.GRAY);
+            field.setGravity(Gravity.CENTER);
+            field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|
                 android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL|
                 android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
-            number.setSelectAllOnFocus(true);
-            GradientDrawable inputBg=new GradientDrawable();
-            inputBg.setColor(darkMode?Color.rgb(25,29,37):Color.WHITE);
-            inputBg.setCornerRadius(dp(7));
-            inputBg.setStroke(dp(1),DEEP);
-            number.setBackground(inputBg);
-            number.setPadding(dp(5),0,dp(5),0);
-            line.addView(number,new LinearLayout.LayoutParams(0,dp(42),1f));
-            card.addView(line,new LinearLayout.LayoutParams(-1,-2));
-            TextView result=new TextView(this);
-            result.setText("نتیجه: —");
-            result.setTextColor(DARK);
-            result.setTextSize(12);
-            result.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-            result.setPadding(0,dp(4),dp(3),dp(1));
-            card.addView(result,new LinearLayout.LayoutParams(-1,-2));
-            number.addTextChangedListener(new android.text.TextWatcher(){
+            field.setSelectAllOnFocus(true);
+            field.setPadding(dp(4),0,dp(4),0);
+            field.setBackgroundColor(Color.TRANSPARENT);
+            row.addView(field,new LinearLayout.LayoutParams(dp(116),dp(32)));
+            rows.addView(row,new LinearLayout.LayoutParams(-1,dp(35)));
+            View divider=new View(this);
+            divider.setBackgroundColor(darkMode?Color.rgb(57,64,77):Color.rgb(238,229,215));
+            LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,dp(1));
+            dl.leftMargin=dp(4);dl.rightMargin=dp(4);
+            rows.addView(divider,dl);
+            field.addTextChangedListener(new android.text.TextWatcher(){
                 public void beforeTextChanged(CharSequence s,int start,int count,int after){}
                 public void onTextChanged(CharSequence s,int start,int before,int count){
+                    if(syncing[0])return;
                     String raw=s.toString().trim().replace(',','.');
-                    if(raw.isEmpty()||raw.equals("-")||raw.equals("." )||raw.equals("-.")){
-                        result.setText("نتیجه: —");
+                    if(raw.isEmpty()||raw.equals("-")||raw.equals(".")||raw.equals("-.")){
+                        syncing[0]=true;
+                        for(int j=0;j<units.length;j++)if(j!=index)fields[j].setText("");
+                        syncing[0]=false;
                         return;
                     }
                     try{
                         double value=Double.parseDouble(raw);
-                        result.setText("نتیجه: "+formatConversion(convertUnit(value,pair))+"  "+pair.to);
-                    }catch(Exception ex){result.setText("نتیجه: —");}
+                        double base=units[index].toBase(value);
+                        syncing[0]=true;
+                        for(int j=0;j<units.length;j++){
+                            if(j==index||!units[j].group.equals(units[index].group))continue;
+                            String converted=formatConversion(units[j].fromBase(base));
+                            if(!fields[j].getText().toString().equals(converted))fields[j].setText(converted);
+                        }
+                        syncing[0]=false;
+                    }catch(Exception ex){syncing[0]=false;}
                 }
                 public void afterTextChanged(android.text.Editable e){}
             });
-            LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(-1,-2);
-            cardLp.bottomMargin=dp(7);
-            list.addView(card,cardLp);
         }
-        listScroll.addView(list,new ScrollView.LayoutParams(-1,-2));
-        content.addView(listScroll,new LinearLayout.LayoutParams(-1,dp(410)));
-        AlertDialog dialog=new AlertDialog.Builder(this)
-            .setTitle("مبدل واحدها")
-            .setView(content)
-            .setNegativeButton("بستن",null)
-            .create();
-        dialog.setOnShowListener(v->{
-            styleDialog(dialog);
-            if(floatingShown&&Build.VERSION.SDK_INT>=26&&dialog.getWindow()!=null)
-                dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
-        });
-        dialog.show();
+        sc.addView(rows,new ScrollView.LayoutParams(-1,-2));
+        outer.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+        return outer;
+    }
+    void toggleConverterMode(){
+        if(keypadView==null||converterPanel==null)return;
+        View outgoing=converterMode?converterPanel:keypadView;
+        View incoming=converterMode?keypadView:converterPanel;
+        outgoing.animate().cancel();
+        incoming.animate().cancel();
+        outgoing.setCameraDistance(dp(4200));
+        outgoing.animate().rotationY(86f).alpha(.35f)
+            .setDuration(175).setInterpolator(new AccelerateInterpolator())
+            .withEndAction(()->{
+                outgoing.setVisibility(View.GONE);
+                incoming.setVisibility(View.VISIBLE);
+                incoming.setRotationY(-86f);
+                incoming.setAlpha(.35f);
+                incoming.animate().rotationY(0f).alpha(1f).setDuration(245)
+                    .setInterpolator(new DecelerateInterpolator(1.5f)).start();
+                converterMode=!converterMode;
+                if(convertToggle!=null)convertToggle.setText(converterMode?"Calculator":"Convert");
+            }).start();
     }
     void styleDialog(AlertDialog d){
         GradientDrawable bg=new GradientDrawable();
