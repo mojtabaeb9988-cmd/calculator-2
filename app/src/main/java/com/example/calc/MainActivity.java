@@ -226,6 +226,9 @@ public class MainActivity extends Activity {
         if(appRoot.getParent() instanceof ViewGroup)
             ((ViewGroup)appRoot.getParent()).removeView(appRoot);
         transition.addView(appRoot,new FrameLayout.LayoutParams(-1,-1));
+        // Keep the real calculator completely hidden during the white logo intro.
+        // INVISIBLE preserves its measured layout without drawing it over the logo.
+        appRoot.setVisibility(View.INVISIBLE);
         appRoot.setAlpha(1f);
         appRoot.setScaleX(1f);
         appRoot.setScaleY(1f);
@@ -255,7 +258,7 @@ public class MainActivity extends Activity {
         // Let the complete PREMIUM CALCULATOR wordmark settle before the camera move.
         new Handler(Looper.getMainLooper()).postDelayed(()->{
             if(isFinishing() || isDestroyed())return;
-            applySystemBarTheme();
+            // Keep the intro status/navigation bars white until the app is revealed.
             logoLayer.post(()->{
                 if(isFinishing() || isDestroyed())return;
 
@@ -285,6 +288,7 @@ public class MainActivity extends Activity {
                         if(isFinishing() || isDestroyed())return;
                         if(appRoot.getParent() instanceof ViewGroup)
                             ((ViewGroup)appRoot.getParent()).removeView(appRoot);
+                        appRoot.setVisibility(View.VISIBLE);
                         setContentView(appRoot);
                         applySystemBarTheme();
                         animateAppEntrance();
