@@ -193,7 +193,6 @@ public class MainActivity extends Activity {
             TextView letter=new TextView(this);
             letter.setText(String.valueOf(word.charAt(i)));
             letter.setTextColor(orangeFirst && i==0 ? Color.rgb(255,145,0) : Color.rgb(12,16,20));
-            if(orangeFirst && i==0) brandC=letter;
             letter.setTextSize(43);
             letter.setTypeface(face);
             letter.setIncludeFontPadding(false);
@@ -223,17 +222,15 @@ public class MainActivity extends Activity {
         transition.setClipChildren(false);
         transition.setClipToPadding(false);
 
-        // The app stays underneath the logo so the complete interface is revealed together.
+        // Keep the complete app beneath the intro; reveal it only after the crystal pass.
         if(appRoot.getParent() instanceof ViewGroup)
             ((ViewGroup)appRoot.getParent()).removeView(appRoot);
         transition.addView(appRoot,new FrameLayout.LayoutParams(-1,-1));
-        appRoot.setAlpha(0f);
-        appRoot.setScaleX(.90f);
-        appRoot.setScaleY(.90f);
-        appRoot.setTranslationY(dp(24));
+        appRoot.setAlpha(1f);
+        appRoot.setScaleX(1f);
+        appRoot.setScaleY(1f);
+        appRoot.setTranslationY(0f);
 
-        // A full-screen camera layer zooms toward the real position of the orange C.
-        // The letter itself is never enlarged or distorted independently.
         FrameLayout logoLayer=new FrameLayout(this);
         logoLayer.setClipChildren(false);
         logoLayer.setClipToPadding(false);
@@ -255,62 +252,45 @@ public class MainActivity extends Activity {
         transition.addView(crystal,new FrameLayout.LayoutParams(-1,-1));
         setContentView(transition);
 
+        // Let the complete PREMIUM CALCULATOR wordmark settle before the camera move.
         new Handler(Looper.getMainLooper()).postDelayed(()->{
             if(isFinishing() || isDestroyed())return;
             applySystemBarTheme();
             logoLayer.post(()->{
                 if(isFinishing() || isDestroyed())return;
 
-                float pivotX=logoLayer.getWidth()/2f;
-                float pivotY=logoLayer.getHeight()/2f;
-                if(brandC!=null && brandC.getWidth()>0 && brandC.getHeight()>0){
-                    int[] cPos=new int[2];
-                    int[] layerPos=new int[2];
-                    brandC.getLocationOnScreen(cPos);
-                    logoLayer.getLocationOnScreen(layerPos);
-                    pivotX=cPos[0]-layerPos[0]+brandC.getWidth()/2f;
-                    pivotY=cPos[1]-layerPos[1]+brandC.getHeight()/2f;
-                }
-                logoLayer.setPivotX(pivotX);
-                logoLayer.setPivotY(pivotY);
+                // Camera target is the CENTER OF THE WHOLE WORDMARK, not the orange C.
+                logoLayer.setPivotX(logoLayer.getWidth()/2f);
+                logoLayer.setPivotY(logoLayer.getHeight()/2f);
                 logoLayer.setCameraDistance(dp(1800));
-                float cameraShiftX=logoLayer.getWidth()/2f-pivotX;
-                float cameraShiftY=logoLayer.getHeight()/2f-pivotY;
 
-                // Move the actual C to the screen center while the whole logo is magnified.
-                // Cinematic camera push-in, followed by a luminous crystal-glass pass.
-                logoLayer.animate().translationX(cameraShiftX).translationY(cameraShiftY)
-                    .scaleX(15f).scaleY(15f)
-                    .setDuration(1500)
-                    .setInterpolator(new AccelerateInterpolator(1.35f)).start();
+                // A slower cinematic push-in makes the full title readable while approaching.
+                logoLayer.animate().scaleX(10.5f).scaleY(10.5f)
+                    .setDuration(2050)
+                    .setInterpolator(new AccelerateInterpolator(1.15f)).start();
 
                 ValueAnimator glassAnimator=ValueAnimator.ofFloat(0f,1f);
-                glassAnimator.setDuration(1500);
-                glassAnimator.setInterpolator(new DecelerateInterpolator(1.1f));
+                glassAnimator.setDuration(2050);
+                glassAnimator.setInterpolator(new DecelerateInterpolator(1.05f));
                 glassAnimator.addUpdateListener(a->{
-                    crystal.setProgress((Float)a.getAnimatedValue());
-                    crystal.setAlpha((float)a.getAnimatedValue());
+                    float value=(Float)a.getAnimatedValue();
+                    crystal.setProgress(value);
+                    crystal.setAlpha(Math.min(1f,value*1.25f));
                 });
                 glassAnimator.start();
 
-                appRoot.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                    .translationY(0f).setStartDelay(520).setDuration(850)
-                    .setInterpolator(new DecelerateInterpolator(1.7f)).start();
-
-                logoLayer.animate().alpha(0f).setStartDelay(1120).setDuration(300)
+                // Hold the crystal crossing briefly, then hand over to the app's own entrance.
+                logoLayer.animate().alpha(0f).setStartDelay(1780).setDuration(420)
                     .withEndAction(()->{
                         if(isFinishing() || isDestroyed())return;
                         if(appRoot.getParent() instanceof ViewGroup)
                             ((ViewGroup)appRoot.getParent()).removeView(appRoot);
                         setContentView(appRoot);
                         applySystemBarTheme();
-                        appRoot.setAlpha(1f);
-                        appRoot.setScaleX(1f);
-                        appRoot.setScaleY(1f);
-                        appRoot.setTranslationY(0f);
+                        animateAppEntrance();
                     }).start();
             });
-        },3000);
+        },3500);
     }
 
     // Animated translucent crystal lens with orange and electric-blue reflections.
@@ -372,24 +352,25 @@ public class MainActivity extends Activity {
                 View child=pages.getChildAt(i);
                 if(child.getVisibility()!=View.VISIBLE)continue;
                 child.setAlpha(0f);
-                child.setScaleX(.72f);
-                child.setScaleY(.72f);
-                child.setTranslationY(dp(18));
+                child.setScaleX(.88f);
+                child.setScaleY(.88f);
+                child.setTranslationY(dp(24));
                 child.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                    .translationY(0f).setStartDelay(i*90L).setDuration(680)
-                    .setInterpolator(new DecelerateInterpolator(1.7f)).start();
+                    .translationY(0f).setStartDelay(180+i*110L).setDuration(1050)
+                    .setInterpolator(new DecelerateInterpolator(1.55f)).start();
             }
         }
         if(bar!=null){
             bar.setAlpha(0f);
-            bar.setScaleX(.72f);
-            bar.setScaleY(.72f);
-            bar.setTranslationY(dp(22));
+            bar.setScaleX(.90f);
+            bar.setScaleY(.90f);
+            bar.setTranslationY(dp(28));
             bar.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
-                .setStartDelay(140).setDuration(700)
-                .setInterpolator(new DecelerateInterpolator(1.7f)).start();
+                .setStartDelay(420).setDuration(950)
+                .setInterpolator(new DecelerateInterpolator(1.55f)).start();
         }
     }
+
     View makeCalculator(){
         LinearLayout box=new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
