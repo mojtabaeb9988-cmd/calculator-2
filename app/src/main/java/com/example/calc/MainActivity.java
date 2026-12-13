@@ -1698,7 +1698,9 @@ public class MainActivity extends Activity {
         if(index==3){closeDrawPlan();showSettings();}
     }
     void switchPage(boolean next){
-        if(ai==next)return;
+        boolean wasInPlan = planPage!=null && planPage.getVisibility()==View.VISIBLE;
+        if(wasInPlan){planPage.setVisibility(View.GONE);}
+        if(ai==next && !wasInPlan)return;
         ai=next;
         getSharedPreferences("calculator_settings",MODE_PRIVATE).edit().putBoolean("last_ai_page",ai).apply();
         View from=next?calculator:ink;
@@ -1763,15 +1765,16 @@ public class MainActivity extends Activity {
         final int TOOL_LINE=0, TOOL_RECT=1, TOOL_CIRCLE=2, TOOL_ARC=3, TOOL_TEXT=4;
         int selectedTool=TOOL_LINE;
         boolean gridOn=true,snapOn=true,is3D=false;
+        boolean wallMode=false,measureMode=false;
         String unit="m";
         EditText lengthField,angleField;
         PlanCanvas canvas;
         TextView gridButton,snapButton,viewButton;
-                TextView lengthLabel;
+        TextView lengthLabel;
         DrawPlanPage(){
             super(MainActivity.this);
             setOrientation(VERTICAL);
-            setPadding(dp(3),dp(2),dp(3),dp(2));
+            setPadding(dp(3),dp(2),dp(3),dp(14));
             setBackgroundColor(BG);
             build();
         }
@@ -1824,6 +1827,15 @@ public class MainActivity extends Activity {
                 });
             }
             addView(tools,new LayoutParams(-1,dp(80)));
+            // Undo / Redo / Wall / Measure row - bottom center
+            LinearLayout extra=new LinearLayout(MainActivity.this);extra.setGravity(Gravity.CENTER);extra.setOrientation(HORIZONTAL);
+            TextView undoBtn=pill("↩\nUndo",12);TextView redoBtn=pill("↪\nRedo",12);
+            TextView wallBtn=pill("═\nWall",12);TextView measureBtn=pill("📏\nMeasure",12);
+            undoBtn.setOnClickListener(v->canvas.undo());redoBtn.setOnClickListener(v->canvas.redo());
+            wallBtn.setOnClickListener(v->{wallMode=!wallMode;measureMode=false;wallBtn.setBackground(rounded(wallMode?Color.rgb(255,170,65):BUTTON,wallMode?Color.rgb(255,205,135):keyStroke));measureBtn.setBackground(rounded(BUTTON,keyStroke));Toast.makeText(MainActivity.this,wallMode?"Wall mode ON: Line draws double wall":"Wall mode OFF",Toast.LENGTH_SHORT).show();});
+            measureBtn.setOnClickListener(v->{measureMode=!measureMode;wallMode=false;measureBtn.setBackground(rounded(measureMode?Color.rgb(255,170,65):BUTTON,measureMode?Color.rgb(255,205,135):keyStroke));wallBtn.setBackground(rounded(BUTTON,keyStroke));Toast.makeText(MainActivity.this,measureMode?"Measure: draw a line on a wall":"Measure OFF",Toast.LENGTH_SHORT).show();});
+            for(TextView b:new TextView[]{undoBtn,redoBtn,wallBtn,measureBtn}){LayoutParams lp=new LayoutParams(0,dp(56),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));extra.addView(b,lp);}
+            addView(extra,new LayoutParams(-1,dp(62)));
 
             LinearLayout controls=new LinearLayout(MainActivity.this);controls.setGravity(Gravity.CENTER_VERTICAL);controls.setPadding(dp(7),dp(5),dp(7),dp(5));
             controls.setBackground(rounded(Color.argb(105,255,255,255),keyStroke));
@@ -1856,7 +1868,7 @@ public class MainActivity extends Activity {
                     else{is3D=!is3D;viewButton.setText((is3D?"⬡":"◇")+"\n"+(is3D?"3D":"2D"));canvas.invalidate();}
                 });
             }
-            addView(bottom,new LayoutParams(-1,dp(74)));
+            LayoutParams bottomLp=new LayoutParams(-1,dp(66));bottomLp.setMargins(0,0,0,dp(8));addView(bottom,bottomLp);
         }
         void refreshToolButtons(LinearLayout row,String[] names){
             for(int i=0;i<row.getChildCount();i++){
@@ -1870,8 +1882,17 @@ public class MainActivity extends Activity {
                 double angle=Math.toRadians(Double.parseDouble(angleField.getText().toString()));
                 if(length<=0||length>100000)throw new Exception();
                 double meters=unit.equals("cm")?length/100.0:(unit.equals("mm")?length/1000.0:(unit.equals("ft")?length*0.3048:length));
-                canvas.addMeasuredLine((float)meters,(float)angle);
+                if(canvas.selected!=null){canvas.resizeSelected((float)meters,(float)angle);Toast.makeText(MainActivity.this,"Shape updated",Toast.LENGTH_SHORT).show();}
+                else canvas.addMeasuredLine((float)meters,(float)angle);
             }catch(Exception e){Toast.makeText(MainActivity.this,"Enter a valid length and angle",Toast.LENGTH_SHORT).show();}
+        }
+        void showSelectedSize(PlanCanvas.Shape sh){
+            if(sh==null||lengthField==null)return;
+            double meters=Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/dp(35);
+            double shown=unit.equals("cm")?meters*100:(unit.equals("mm")?meters*1000:(unit.equals("ft")?meters/0.3048:meters));
+            lengthField.setText(String.format(java.util.Locale.US,"%.2f",shown));
+            double ang=Math.toDegrees(Math.atan2(-(sh.y2-sh.y1),sh.x2-sh.x1));
+            if(ang<0)ang+=360;angleField.setText(String.format(java.util.Locale.US,"%.0f",ang));
         }
         void showLayers(){
             String[] opts={"Layer 1  ✓","Add new layer","Clear current layer"};
@@ -1888,16 +1909,56 @@ public class MainActivity extends Activity {
             }).setNegativeButton("Close",null).show();
         }
         class PlanCanvas extends View{
-            class Shape{int type;float x1,y1,x2,y2;String text;}
+            class Shape{int type;float x1,y1,x2,y2;String text;boolean wall=false;boolean measure=false;}
             ArrayList<Shape> shapes=new ArrayList<>();Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+            ArrayList<ArrayList<Shape>> undoStack=new ArrayList<>(),redoStack=new ArrayList<>();
             float sx,sy;boolean drawing=false;
+            float lastX,lastY;boolean hasLast=false;
+            Shape selected=null;boolean moving=false;float moveDX,moveDY;boolean moved=false;
+            float downX,downY;
             PlanCanvas(){super(MainActivity.this);setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{boardTop,boardBottom}));setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
-            void clearAll(){shapes.clear();invalidate();}
+            ArrayList<Shape> copyShapes(){ArrayList<Shape> c=new ArrayList<>();for(Shape s:shapes){Shape n=new Shape();n.type=s.type;n.x1=s.x1;n.y1=s.y1;n.x2=s.x2;n.y2=s.y2;n.text=s.text;n.wall=s.wall;n.measure=s.measure;c.add(n);}return c;}
+            void pushUndo(){undoStack.add(copyShapes());if(undoStack.size()>50)undoStack.remove(0);redoStack.clear();}
+            void undo(){if(undoStack.isEmpty())return;redoStack.add(copyShapes());shapes=undoStack.remove(undoStack.size()-1);selected=null;updateLast();invalidate();}
+            void redo(){if(redoStack.isEmpty())return;undoStack.add(copyShapes());shapes=redoStack.remove(redoStack.size()-1);selected=null;updateLast();invalidate();}
+            void updateLast(){if(shapes.isEmpty()){hasLast=false;return;}Shape s=shapes.get(shapes.size()-1);lastX=s.x2;lastY=s.y2;hasLast=true;}
+            void clearAll(){pushUndo();shapes.clear();selected=null;hasLast=false;invalidate();}
             void addMeasuredLine(float meters,float radians){
-                float px=dp(meters*35);float cx=getWidth()/2f,cy=getHeight()/2f;
-                Shape sh=new Shape();sh.type=TOOL_LINE;sh.x1=cx;sh.y1=cy;sh.x2=cx+(float)Math.cos(radians)*px;sh.y2=cy-(float)Math.sin(radians)*px;shapes.add(sh);invalidate();
+                pushUndo();
+                float px=dp(meters*35);
+                float cx,cy;
+                if(!hasLast){cx=getWidth()/2f;cy=getHeight()/2f;}
+                else{cx=lastX;cy=lastY;}
+                Shape sh=new Shape();sh.type=TOOL_LINE;sh.wall=wallMode;sh.measure=measureMode;sh.x1=cx;sh.y1=cy;sh.x2=cx+(float)Math.cos(radians)*px;sh.y2=cy-(float)Math.sin(radians)*px;shapes.add(sh);
+                selected=sh;lastX=sh.x2;lastY=sh.y2;hasLast=true;invalidate();
+            }
+            void resizeSelected(float meters,float radians){
+                if(selected==null)return;pushUndo();
+                float px=dp(meters*35);
+                selected.x2=selected.x1+(float)Math.cos(radians)*px;selected.y2=selected.y1-(float)Math.sin(radians)*px;
+                if(selected.type==TOOL_RECT||selected.type==TOOL_CIRCLE||selected.type==TOOL_ARC){selected.x2=selected.x1+px;selected.y2=selected.y1+px;}
+                lastX=selected.x2;lastY=selected.y2;hasLast=true;invalidate();
             }
             float snap(float v){float step=dp(24);return snapOn?Math.round(v/step)*step:v;}
+            float[] snapToEndpoint(float x,float y){
+                float best=dp(20);float bx=x,by=y;
+                for(Shape s:shapes){
+                    float[][] pts={{s.x1,s.y1},{s.x2,s.y2}};
+                    for(float[] pt:pts){float d=(float)Math.hypot(x-pt[0],y-pt[1]);if(d<best){best=d;bx=pt[0];by=pt[1];}}
+                }
+                return new float[]{bx,by};
+            }
+            Shape hitShape(float x,float y){
+                for(int i=shapes.size()-1;i>=0;i--){Shape s=shapes.get(i);
+                    if(s.type==TOOL_LINE||s.measure){if(distToLine(x,y,s)<dp(16))return s;}
+                    else if(s.type==TOOL_RECT){if(x>=Math.min(s.x1,s.x2)-dp(10)&&x<=Math.max(s.x1,s.x2)+dp(10)&&y>=Math.min(s.y1,s.y2)-dp(10)&&y<=Math.max(s.y1,s.y2)+dp(10))return s;}
+                    else if(s.type==TOOL_CIRCLE||s.type==TOOL_ARC){float cx=(s.x1+s.x2)/2,cy=(s.y1+s.y2)/2;float r=(float)Math.hypot(s.x2-s.x1,s.y2-s.y1)/2;if(Math.abs(Math.hypot(x-cx,y-cy)-r)<dp(16))return s;}
+                    else if(s.type==TOOL_TEXT){if(Math.abs(x-s.x1)<dp(40)&&Math.abs(y-s.y1)<dp(20))return s;}
+                }
+                return null;
+            }
+            float distToLine(float x,float y,Shape s){float dx=s.x2-s.x1,dy=s.y2-s.y1;float len2=dx*dx+dy*dy;if(len2==0)return (float)Math.hypot(x-s.x1,y-s.y1);float tt=((x-s.x1)*dx+(y-s.y1)*dy)/len2;tt=Math.max(0,Math.min(1,tt));return (float)Math.hypot(x-(s.x1+tt*dx),y-(s.y1+tt*dy));}
+            String fmtLen(Shape s){double m=Math.hypot(s.x2-s.x1,s.y2-s.y1)/dp(35);double v=unit.equals("cm")?m*100:(unit.equals("mm")?m*1000:(unit.equals("ft")?m/0.3048:m));return String.format(java.util.Locale.US,"%.2f %s",v,unit);}
             @Override protected void onDraw(Canvas c){
                 super.onDraw(c);c.drawColor(boardColor);
                 if(gridOn){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(0.6f));paint.setColor(themeId==4?Color.argb(55,190,210,235):Color.argb(90,185,170,150));float step=dp(24);for(float x=0;x<getWidth();x+=step)c.drawLine(x,0,x,getHeight(),paint);for(float y=0;y<getHeight();y+=step)c.drawLine(0,y,getWidth(),y,paint);}
@@ -1906,24 +1967,73 @@ public class MainActivity extends Activity {
                     paint.setColor(themeId==4?Color.argb(115,185,205,230):Color.argb(150,110,105,98));
                     c.save();c.translate(dp(9),-dp(9));for(Shape sh:shapes)drawShape(c,sh);c.restore();
                 }
-                paint.setColor(DARK);for(Shape sh:shapes)drawShape(c,sh);
+                for(Shape sh:shapes){
+                    paint.setColor(sh.measure?Color.rgb(0,130,200):(sh==selected?Color.rgb(255,120,0):DARK));
+                    paint.setStrokeWidth(sh==selected?dp(3):dp(2));
+                    drawShape(c,sh);
+                    // Always show length on lines / measure
+                    if(sh.type==TOOL_LINE||sh.measure){
+                        paint.setStyle(Paint.Style.FILL);paint.setTextSize(dp(13));paint.setColor(Color.rgb(90,60,0));
+                        float mx=(sh.x1+sh.x2)/2,my=(sh.y1+sh.y2)/2;
+                        c.drawText(fmtLen(sh),mx+dp(4),my-dp(6),paint);paint.setStyle(Paint.Style.STROKE);
+                    }
+                }
+                // Selection handles
+                if(selected!=null){
+                    paint.setStyle(Paint.Style.FILL);paint.setColor(Color.rgb(255,120,0));
+                    c.drawCircle(selected.x1,selected.y1,dp(6),paint);c.drawCircle(selected.x2,selected.y2,dp(6),paint);
+                    paint.setStyle(Paint.Style.STROKE);paint.setColor(Color.WHITE);paint.setStrokeWidth(dp(1.5f));
+                    c.drawCircle(selected.x1,selected.y1,dp(6),paint);c.drawCircle(selected.x2,selected.y2,dp(6),paint);
+                    paint.setStyle(Paint.Style.STROKE);
+                }
                 paint.setStyle(Paint.Style.FILL);
             }
             void drawShape(Canvas c,Shape sh){
-                float l=Math.min(sh.x1,sh.x2),r=Math.max(sh.x1,sh.x2),t=Math.min(sh.y1,sh.y2),b=Math.max(sh.y1,sh.y2);
-                if(sh.type==TOOL_LINE)c.drawLine(sh.x1,sh.y1,sh.x2,sh.y2,paint);
-                else if(sh.type==TOOL_RECT)c.drawRect(l,t,r,b,paint);
+                float l=Math.min(sh.x1,sh.x2),r=Math.max(sh.x1,sh.x2),t2=Math.min(sh.y1,sh.y2),b=Math.max(sh.y1,sh.y2);
+                if(sh.type==TOOL_LINE||sh.measure){
+                    c.drawLine(sh.x1,sh.y1,sh.x2,sh.y2,paint);
+                    if(sh.wall){
+                        float dx=sh.x2-sh.x1,dy=sh.y2-sh.y1;float len=(float)Math.hypot(dx,dy);if(len>1){float nx=-dy/len*dp(7),ny=dx/len*dp(7);c.drawLine(sh.x1+nx,sh.y1+ny,sh.x2+nx,sh.y2+ny,paint);c.drawLine(sh.x1-nx,sh.y1-ny,sh.x2-nx,sh.y2-ny,paint);}
+                    }
+                }
+                else if(sh.type==TOOL_RECT)c.drawRect(l,t2,r,b,paint);
                 else if(sh.type==TOOL_CIRCLE)c.drawCircle((sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2,Math.max(dp(2),(float)Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/2),paint);
-                else if(sh.type==TOOL_ARC)c.drawArc(new RectF(l,t,r,b),190,160,false,paint);
+                else if(sh.type==TOOL_ARC)c.drawArc(new RectF(l,t2,r,b),190,160,false,paint);
                 else if(sh.type==TOOL_TEXT){paint.setStyle(Paint.Style.FILL);paint.setTextSize(dp(16));c.drawText(sh.text==null?"Text":sh.text,sh.x1,sh.y1,paint);paint.setStyle(Paint.Style.STROKE);}
             }
             @Override public boolean onTouchEvent(android.view.MotionEvent e){
-                float x=snap(e.getX()),y=snap(e.getY());
-                if(e.getAction()==MotionEvent.ACTION_DOWN){sx=x;sy=y;drawing=true;return true;}
-                if(e.getAction()==MotionEvent.ACTION_UP&&drawing){Shape sh=new Shape();sh.type=selectedTool;sh.x1=sx;sh.y1=sy;sh.x2=x;sh.y2=y;
-                    if(selectedTool==TOOL_TEXT){EditText input=new EditText(MainActivity.this);input.setSingleLine(true);input.setHint("Text");new AlertDialog.Builder(MainActivity.this).setTitle("Add text").setView(input).setPositiveButton("Add",(d,w)->{sh.text=input.getText().toString();shapes.add(sh);invalidate();}).setNegativeButton("Cancel",null).show();}
-                    else shapes.add(sh);drawing=false;invalidate();return true;}
-                if(e.getAction()==MotionEvent.ACTION_CANCEL){drawing=false;return true;}return true;
+                float rawX=e.getX(),rawY=e.getY();
+                float x=snap(rawX),y=snap(rawY);
+                float[] ep=snapToEndpoint(x,y);x=ep[0];y=ep[1];
+                if(e.getAction()==MotionEvent.ACTION_DOWN){
+                    downX=x;downY=y;sx=x;sy=y;drawing=true;moved=false;
+                    Shape hit=hitShape(x,y);
+                    if(hit!=null){pushUndo();selected=hit;moving=true;moveDX=x;moveDY=y;showSelectedSize(selected);invalidate();return true;}
+                    moving=false;return true;
+                }
+                if(e.getAction()==MotionEvent.ACTION_MOVE&&drawing){
+                    if(moving&&selected!=null){float dx=x-moveDX,dy=y-moveDY;selected.x1+=dx;selected.y1+=dy;selected.x2+=dx;selected.y2+=dy;moveDX=x;moveDY=y;moved=true;invalidate();return true;}
+                    return true;
+                }
+                if(e.getAction()==MotionEvent.ACTION_UP&&drawing){
+                    if(moving&&selected!=null){
+                        if(moved){showSelectedSize(selected);}
+                        moving=false;drawing=false;invalidate();return true;
+                    }
+                    // Tap = select / set start point
+                    if(Math.hypot(x-sx,y-sy)<dp(10)){
+                        Shape hit=hitShape(x,y);
+                        if(hit!=null){selected=hit;showSelectedSize(selected);}
+                        else{selected=null;lastX=x;lastY=y;hasLast=true;}
+                        drawing=false;invalidate();return true;
+                    }
+                    pushUndo();
+                    Shape sh=new Shape();sh.type=selectedTool;sh.wall=(selectedTool==TOOL_LINE&&wallMode);sh.measure=measureMode;sh.x1=sx;sh.y1=sy;sh.x2=x;sh.y2=y;
+                    if(selectedTool==TOOL_TEXT){EditText input=new EditText(MainActivity.this);input.setSingleLine(true);input.setHint("Text");new AlertDialog.Builder(MainActivity.this).setTitle("Add text").setView(input).setPositiveButton("Add",(d,w)->{sh.text=input.getText().toString();shapes.add(sh);selected=sh;invalidate();}).setNegativeButton("Cancel",null).show();}
+                    else{shapes.add(sh);selected=sh;showSelectedSize(sh);lastX=sh.x2;lastY=sh.y2;hasLast=true;}
+                    drawing=false;invalidate();return true;
+                }
+                if(e.getAction()==MotionEvent.ACTION_CANCEL){drawing=false;moving=false;return true;}return true;
             }
         }
     }
