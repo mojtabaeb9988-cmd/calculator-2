@@ -48,6 +48,14 @@ public class MainActivity extends Activity {
         SharedPreferences prefs=getSharedPreferences("calculator_settings",MODE_PRIVATE);
         darkMode=prefs.getBoolean("dark_mode",false);
         themeId=prefs.getInt("calculator_theme",0);
+        // Migrate selections from the previous theme list (which contained Neon).
+        if(!prefs.getBoolean("calculator_theme_migrated_v2",false)){
+            if(themeId==2)themeId=0;       // removed Neon -> Classic
+            else if(themeId==3)themeId=2;  // Water
+            else if(themeId==4)themeId=3;  // Grass
+            prefs.edit().putInt("calculator_theme",themeId)
+                .putBoolean("calculator_theme_migrated_v2",true).apply();
+        }
         if(darkMode){
             BG=Color.rgb(20,23,30);
             BUTTON=Color.rgb(34,39,49);
@@ -77,21 +85,27 @@ public class MainActivity extends Activity {
             LIGHT=darkMode?Color.rgb(110,180,245):Color.rgb(105,175,235);
             ORANGE=darkMode?Color.rgb(75,155,235):Color.rgb(75,150,225);
             keyStroke=darkMode?Color.rgb(145,175,205):Color.rgb(255,255,255);
-        }else if(themeId==2){ // neon
-            boardColor=Color.rgb(18,20,34); boardTop=Color.rgb(30,24,52); boardBottom=Color.rgb(12,15,30);
-            BG=Color.rgb(12,14,25); BUTTON=Color.rgb(32,34,55); DARK=Color.rgb(242,247,255);
-            DEEP=Color.rgb(0,235,255); LIGHT=Color.rgb(255,55,190); ORANGE=Color.rgb(255,55,190);
-            keyStroke=Color.rgb(0,205,235);
-        }else if(themeId==3){ // water
+        }else if(themeId==2){ // water
             boardColor=Color.rgb(216,241,246); boardTop=Color.rgb(244,254,255); boardBottom=Color.rgb(174,222,235);
             BG=Color.rgb(226,246,249); BUTTON=Color.rgb(245,253,255); DARK=Color.rgb(25,75,94);
             DEEP=Color.rgb(0,126,165); LIGHT=Color.rgb(70,190,215); ORANGE=Color.rgb(0,150,190);
             keyStroke=Color.rgb(150,210,225);
-        }else if(themeId==4){ // grass
+        }else if(themeId==3){ // grass
             boardColor=Color.rgb(224,239,211); boardTop=Color.rgb(249,255,241); boardBottom=Color.rgb(190,220,168);
             BG=Color.rgb(235,246,226); BUTTON=Color.rgb(250,255,246); DARK=Color.rgb(43,75,42);
             DEEP=Color.rgb(65,130,45); LIGHT=Color.rgb(135,190,75); ORANGE=Color.rgb(90,155,45);
             keyStroke=Color.rgb(175,207,151);
+        }else if(themeId==4){ // black glass with orange controls
+            BG=Color.rgb(7,9,13);
+            boardColor=Color.rgb(13,17,24);
+            boardTop=Color.rgb(25,31,42);
+            boardBottom=Color.rgb(8,11,17);
+            BUTTON=Color.argb(112,190,205,225);
+            DARK=Color.rgb(248,250,255);
+            ORANGE=Color.rgb(255,112,24);
+            LIGHT=Color.rgb(255,174,65);
+            DEEP=Color.rgb(255,150,65);
+            keyStroke=Color.argb(150,225,235,250);
         }
     }
     String input="0",expression="",op="";
@@ -154,7 +168,7 @@ public class MainActivity extends Activity {
     void applySystemBarTheme(){
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        boolean darkUi=darkMode||themeId==2;
+        boolean darkUi=darkMode||themeId==4;
         if(Build.VERSION.SDK_INT>=23){
             View decor=getWindow().getDecorView();
             int flags=decor.getSystemUiVisibility();
@@ -219,8 +233,32 @@ public class MainActivity extends Activity {
         new Handler(Looper.getMainLooper()).postDelayed(()->{
             setContentView(appRoot);
             applySystemBarTheme();
-            animateAppEntrance();
+            animateCameraIntoCalculator();
         },3000);
+    }
+    void animateCameraIntoCalculator(){
+        // A single camera-like push through the orange C; no other page animations are changed.
+        if(pages!=null){
+            pages.post(()->{
+                pages.setPivotX(pages.getWidth()*0.24f);
+                pages.setPivotY(pages.getHeight()*0.53f);
+                pages.setCameraDistance(dp(1800));
+                pages.setScaleX(3.35f);
+                pages.setScaleY(3.35f);
+                pages.setAlpha(0.08f);
+                pages.animate().scaleX(1f).scaleY(1f).alpha(1f)
+                    .setDuration(920)
+                    .setInterpolator(new DecelerateInterpolator(1.7f))
+                    .start();
+            });
+        }
+        if(bar!=null){
+            bar.setAlpha(0f);
+            bar.setTranslationY(dp(16));
+            bar.animate().alpha(1f).translationY(0f)
+                .setStartDelay(260).setDuration(560)
+                .setInterpolator(new DecelerateInterpolator(1.5f)).start();
+        }
     }
     void animateAppEntrance(){
         if(pages!=null){
@@ -286,6 +324,7 @@ public class MainActivity extends Activity {
         display.setGravity(Gravity.RIGHT|Gravity.BOTTOM);
         display.setTextDirection(View.TEXT_DIRECTION_LTR);
         display.setTypeface(Typeface.create("sans-serif-medium",0));
+        display.setLetterSpacing(-0.025f);
         display.setPadding(dp(5),dp(8),dp(8),dp(12));
         scroll.addView(
             display,
@@ -956,10 +995,10 @@ public class MainActivity extends Activity {
                             p.setColor(BUTTON);
                             p.setShadowLayer(
                                 dp(12),dp(3),dp(5),
-                                themeId==2?Color.argb(210,0,220,255):
                                 themeId==1?Color.argb(95,65,135,190):
-                                themeId==3?Color.argb(85,40,145,175):
-                                themeId==4?Color.argb(85,75,125,55):
+                                themeId==2?Color.argb(85,40,145,175):
+                                themeId==3?Color.argb(85,75,125,55):
+                                themeId==4?Color.argb(125,110,145,185):
                                 Color.argb(135,100,110,135)
                             );
 
@@ -972,7 +1011,10 @@ public class MainActivity extends Activity {
 
                         }else if(pass==2){
 
-                            if(s.equals("="))
+                            boolean glassOrangeKey=themeId==4 &&
+                                (s.equals(".")||s.equals("÷")||s.equals("×")||
+                                 s.equals("−")||s.equals("+"));
+                            if(s.equals("=")||glassOrangeKey)
                                 p.setShader(new LinearGradient(
                                     a.left,a.top,a.right,a.bottom,
                                     ORANGE,LIGHT,
@@ -1079,8 +1121,15 @@ public class MainActivity extends Activity {
         String text=expression+input;
         if(text.isEmpty())
             text="0";
+        display.animate().cancel();
         display.setText(text);
         display.setTextSize(text.length()>24?30:42);
+        display.setAlpha(.72f);
+        display.setTranslationY(dp(3));
+        display.animate().alpha(1f).translationY(0f)
+            .setDuration(145)
+            .setInterpolator(new DecelerateInterpolator(1.5f))
+            .start();
         scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
     double calc(double a,double b,String o){
@@ -1487,7 +1536,7 @@ public class MainActivity extends Activity {
         d.show();
     }
     void showThemePicker(){
-        String[] themes={"کلاسیک کرم","شیشه‌ای iOS","نئونی نورانی","آب و اقیانوس","چمن و طبیعت"};
+        String[] themes={"کلاسیک کرم","شیشه‌ای iOS","آب و اقیانوس","چمن و طبیعت","شیشه‌ای مشکی با نارنجی"};
         AlertDialog d=new AlertDialog.Builder(this).setTitle("انتخاب تم ماشین‌حساب")
             .setSingleChoiceItems(themes,themeId,(dialog,which)->{
                 getSharedPreferences("calculator_settings",MODE_PRIVATE).edit().putInt("calculator_theme",which).apply();
@@ -1581,8 +1630,18 @@ public class MainActivity extends Activity {
         protected void onDraw(Canvas c){
             float w=getWidth(),h=getHeight(),third=w/3f;
             p.setShader(null);p.clearShadowLayer();p.setStyle(Paint.Style.FILL);
-            p.setColor(darkMode?Color.rgb(8,8,10):Color.rgb(239,230,215));
+            p.setColor(themeId==4?Color.argb(210,18,23,32):
+                (themeId==1?Color.argb(205,115,143,170):
+                (themeId==2?Color.rgb(190,229,237):
+                (themeId==3?Color.rgb(204,227,188):
+                (darkMode?Color.rgb(8,8,10):Color.rgb(239,230,215))))));
             c.drawRoundRect(new RectF(0,0,w,h),h/2,h/2,p);
+            if(themeId==4){
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));
+                p.setColor(Color.argb(150,210,225,245));
+                c.drawRoundRect(new RectF(dp(1),dp(1),w-dp(1),h-dp(1)),h/2,h/2,p);
+                p.setStyle(Paint.Style.FILL);
+            }
             if(touching){
                 c.save();Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),h/2,h/2,Path.Direction.CW);c.clipPath(clip);
                 glowPaint.reset();glowPaint.setAntiAlias(true);
@@ -1590,13 +1649,27 @@ public class MainActivity extends Activity {
                 c.drawCircle(touchX,touchY,dp(88),glowPaint);glowPaint.setShader(null);c.restore();
             }
             float left=pos*third+dp(3);
-            p.setColor(themeId==2?Color.rgb(44,48,74):(darkMode?Color.rgb(66,49,38):Color.rgb(255,225,190)));
-            c.drawRoundRect(new RectF(left,dp(4),left+third-dp(6),h-dp(4)),h/2,h/2,p);
+            if(themeId==4){
+                p.setShader(new LinearGradient(left,dp(4),left+third-dp(6),h-dp(4),
+                    Color.argb(105,235,245,255),Color.argb(35,125,145,170),Shader.TileMode.CLAMP));
+                c.drawRoundRect(new RectF(left,dp(4),left+third-dp(6),h-dp(4)),h/2,h/2,p);
+                p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));
+                p.setColor(Color.argb(170,225,235,250));
+                c.drawRoundRect(new RectF(left,dp(4),left+third-dp(6),h-dp(4)),h/2,h/2,p);
+                p.setStyle(Paint.Style.FILL);
+            }else{
+                int activeColor=themeId==1?Color.argb(175,220,240,255):
+                    (themeId==2?Color.rgb(224,247,250):
+                    (themeId==3?Color.rgb(232,247,220):
+                    (darkMode?Color.rgb(66,49,38):Color.rgb(255,225,190))));
+                p.setColor(activeColor);
+                c.drawRoundRect(new RectF(left,dp(4),left+third-dp(6),h-dp(4)),h/2,h/2,p);
+            }
             String[] labels={"Calculator","AI","Theme"};
             String[] icons={"▦","✦","◈"};
             for(int i=0;i<3;i++){
                 boolean active=Math.abs(pos-i)<.48f;
-                int color=active?(darkMode?Color.WHITE:DARK):(darkMode?Color.rgb(145,153,166):Color.rgb(125,120,112));
+                int color=themeId==4?(active?Color.WHITE:Color.rgb(155,169,188)):(active?(darkMode?Color.WHITE:DARK):(darkMode?Color.rgb(145,153,166):Color.rgb(125,120,112)));
                 p.setShader(null);p.clearShadowLayer();p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(color);
                 p.setTextSize(dp(18));c.drawText(icons[i],third*(i+.5f),h*.40f,p);
                 p.setTextSize(dp(11));c.drawText(labels[i],third*(i+.5f),h*.79f,p);
@@ -1752,7 +1825,8 @@ public class MainActivity extends Activity {
                     c.drawColor(BG);
                     p.setStyle(Paint.Style.STROKE);
                     p.setStrokeWidth(dp(1));
-                    p.setColor(Color.rgb(210,220,235));
+                    p.setColor(themeId==4?Color.argb(65,210,225,245):
+                        (themeId==1?Color.argb(110,105,145,180):Color.rgb(210,220,235)));
                     for(int y=dp(35);y<getHeight();y+=dp(35))
                         c.drawLine(0,y,getWidth(),y,p);
                     int layer=c.saveLayer(
@@ -2439,9 +2513,10 @@ public class MainActivity extends Activity {
             t.setTextColor(DARK);
             t.setGravity(Gravity.CENTER);
             GradientDrawable bg=new GradientDrawable();
-            bg.setColor(darkMode?Color.rgb(48,55,68):Color.rgb(245,238,226));
+            bg.setColor(themeId==4?Color.argb(105,190,205,225):
+                (themeId==1?Color.argb(185,225,240,252):BUTTON));
             bg.setCornerRadius(dp(16));
-            bg.setStroke(dp(1),darkMode?Color.rgb(75,84,101):Color.rgb(232,218,198));
+            bg.setStroke(dp(1),themeId==4?Color.argb(175,225,235,250):keyStroke);
             t.setBackground(bg);
             return t;
         }
@@ -2550,20 +2625,20 @@ public class MainActivity extends Activity {
                 float x=getWidth()/2f;
                 float y=getHeight()/2f;
                 q.setColor(erase==isEraser?
-                    (darkMode?Color.rgb(91,61,39):Color.rgb(255,225,190)):
-                    (darkMode?Color.rgb(48,55,68):Color.rgb(245,238,226)));
+                    (themeId==4?Color.argb(175,255,135,55):BUTTON):
+                    (themeId==4?Color.argb(95,190,205,225):BUTTON));
                 c.drawRoundRect(
                     new RectF(x-dp(28),y-dp(25),x+dp(28),y+dp(25)),
                     dp(16),dp(16),q);
                 q.setStyle(Paint.Style.STROKE);
                 q.setStrokeWidth(dp(1));
-                q.setColor(darkMode?Color.rgb(82,92,110):Color.rgb(232,218,198));
+                q.setColor(themeId==4?Color.argb(175,225,235,250):keyStroke);
                 c.drawRoundRect(
                     new RectF(x-dp(28),y-dp(25),x+dp(28),y+dp(25)),
                     dp(16),dp(16),q);
                 q.setStyle(Paint.Style.FILL);
                 if(isEraser){
-                    q.setColor(Color.rgb(218,218,220));
+                    q.setColor(themeId==4?Color.rgb(235,240,248):Color.rgb(218,218,220));
                     c.drawRoundRect(
                         new RectF(
                             x-dp(13),y-dp(17),
@@ -2571,7 +2646,7 @@ public class MainActivity extends Activity {
                         ),
                         dp(5),dp(5),q
                     );
-                    q.setColor(Color.rgb(245,245,247));
+                    q.setColor(themeId==4?Color.rgb(255,255,255):Color.rgb(245,245,247));
                     c.drawRoundRect(
                         new RectF(
                             x-dp(13),y-dp(17),
@@ -2580,7 +2655,7 @@ public class MainActivity extends Activity {
                         dp(5),dp(5),q
                     );
                 }else{
-                    q.setColor(Color.rgb(226,226,228));
+                    q.setColor(themeId==4?Color.rgb(235,240,248):Color.rgb(226,226,228));
                     c.drawRoundRect(
                         new RectF(
                             x-dp(6),y-dp(11),
@@ -2593,7 +2668,7 @@ public class MainActivity extends Activity {
                     tip.lineTo(x,y-dp(19));
                     tip.lineTo(x+dp(6),y-dp(11));
                     tip.close();
-                    q.setColor(Color.rgb(235,207,169));
+                    q.setColor(themeId==4?Color.rgb(255,155,75):Color.rgb(235,207,169));
                     c.drawPath(tip,q);
                     q.setColor(DARK);
                     Path lead=new Path();
