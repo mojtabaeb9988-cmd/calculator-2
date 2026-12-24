@@ -190,7 +190,7 @@ public class MainActivity extends Activity {
         LinearLayout root=new LinearLayout(this);
         mainRoot=root;
         root.setOrientation(LinearLayout.VERTICAL);
-        if(themeId==7){GradientDrawable bg7=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(203,227,255),Color.rgb(235,242,255),Color.rgb(243,228,255),Color.rgb(255,222,240)});root.setBackground(bg7);}else root.setBackgroundColor(BG);
+        if(themeId==7){GradientDrawable bg7=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(220,235,255),Color.rgb(238,244,255),Color.rgb(240,230,255),Color.rgb(255,235,245)});root.setBackground(bg7);}else root.setBackgroundColor(BG);
         root.setPadding(dp(8),dp(8),dp(8),0);
         pages=new FrameLayout(this);
         calculator=makeCalculator();
@@ -212,8 +212,8 @@ public class MainActivity extends Activity {
         root.addView(pages,originalPagesLp);
         bar=new SwitchBar();
         bar.pos=ai?1f:0f;
-        originalBarLp=new LinearLayout.LayoutParams(-1,dp(68));
-        originalBarLp.setMargins(dp(14),dp(2),dp(14),dp(10));
+        originalBarLp=new LinearLayout.LayoutParams(-1,dp(76));
+        originalBarLp.setMargins(dp(18),dp(4),dp(18),dp(10));
         root.addView(bar,originalBarLp);
         if(ai)pages.postDelayed(()->maybeShowAiTutorial(),900);
         if(b==null){
@@ -1820,7 +1820,10 @@ public class MainActivity extends Activity {
         ThemePage(){
             super(MainActivity.this);
             setOrientation(VERTICAL);
-            setBackground(null); // root gradient shows through, no inner box
+            GradientDrawable pageBg=new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{boardTop,BG,boardBottom});
+            setBackground(pageBg);
             setPadding(dp(14),dp(6),dp(14),dp(6));
             LinearLayout header=new LinearLayout(MainActivity.this);
             header.setGravity(Gravity.CENTER_VERTICAL);
@@ -2388,7 +2391,7 @@ public class MainActivity extends Activity {
                 p.setShader(null);
             }
             String[] labels={"Calculator","AI","Draw & Plan","Theme"};
-            String[] icons={"⠿","✦","✎","◐"};
+            String[] icons={"▦","✦","⌁","◈"};
             for(int i=0;i<4;i++){
                 boolean active=Math.abs(pos-i)<.48f;
                 int color=active?Color.WHITE:(themeId==4?Color.rgb(155,169,188):(darkMode?Color.rgb(145,153,166):Color.rgb(125,120,112)));
@@ -2816,16 +2819,11 @@ public class MainActivity extends Activity {
         LinearLayout chipsRow;
         HorizontalScrollView chipsScroll;
         LinearLayout panelCard;
-        LinearLayout graphCard;
-        LinearLayout graphHolder;
-        TextView graphTitle;
-        ScrollView contentScrollRef;
-        ArrayList<String> stepNotes=new ArrayList<>();
         LinearLayout panelContent;
         TextView panelTitle;
         TextView pdfButton;
         TextView[] actionButtons=new TextView[4];
-        int activePanel=1; // Steps panel is open by default
+        int activePanel=-1;
         GraphView graphView;
         Uri scanUri=null;
         static final int REQ_SCAN_CAMERA=7101;
@@ -2864,7 +2862,7 @@ public class MainActivity extends Activity {
                 new int[]{boardTop,BG,boardBottom});
             setBackground(pageBg);
             initializeRecognition();
-            setPadding(dp(16),dp(6),dp(16),dp(2));
+            setPadding(dp(14),dp(6),dp(14),dp(4));
             LinearLayout header=new LinearLayout(MainActivity.this);
             header.setGravity(Gravity.CENTER_VERTICAL);
             TextView backBtn=aiLabel("‹",30,false,DARK);
@@ -2873,13 +2871,20 @@ public class MainActivity extends Activity {
             header.addView(backBtn,new LayoutParams(dp(46),dp(46)));
             TextView title=aiLabel("AI",21,false,DARK);
             header.addView(title,new LayoutParams(0,dp(46),1));
+            TextView learnBtn=aiLabel("🎓 آموزش",13,true,DEEP);
+            learnBtn.setBackground(cardBg(cardColor(),20));
+            learnBtn.setPadding(dp(12),0,dp(12),0);
+            popPress(learnBtn);
+            learnBtn.setOnClickListener(v->{
+                if(tutorial!=null)tutorial.showTutorial();
+            });
+            LayoutParams learnLp=new LayoutParams(-2,dp(40));
+            learnLp.setMargins(0,0,dp(8),0);
+            header.addView(learnBtn,learnLp);
             TextView avatar=aiLabel("M",19,true,Color.WHITE);
             avatar.setBackground(accentBg(24));
             avatar.setElevation(dp(5));
             popPress(avatar);
-            avatar.setOnClickListener(v->{
-                if(tutorial!=null)tutorial.showTutorial();
-            });
             header.addView(avatar,new LayoutParams(dp(46),dp(46)));
             addView(header,new LayoutParams(-1,dp(52)));
             LinearLayout badgeRow=new LinearLayout(MainActivity.this);
@@ -2906,17 +2911,15 @@ public class MainActivity extends Activity {
             content.setOrientation(VERTICAL);
             content.setPadding(0,dp(4),0,dp(10));
             contentScroll.addView(content,new ScrollView.LayoutParams(-1,-2));
-            contentScrollRef=contentScroll;
             addView(contentScroll,new LayoutParams(-1,0,1));
             paper=new View(MainActivity.this){
                 protected void onDraw(Canvas c){
                     p.setStyle(Paint.Style.STROKE);
                     p.setStrokeWidth(dp(1));
-                    p.setColor(themeId==7?Color.argb(130,165,192,232):
-                        Color.argb(themeId==4?70:110,
+                    p.setColor(Color.argb(themeId==4?70:110,
                         Color.red(keyStroke),Color.green(keyStroke),Color.blue(keyStroke)));
-                    for(int y=dp(42);y<getHeight()-dp(30);y+=dp(42))
-                        c.drawLine(dp(18),y,getWidth()-dp(18),y,p);
+                    for(int y=dp(35);y<getHeight();y+=dp(35))
+                        c.drawLine(0,y,getWidth(),y,p);
                     int layer=c.saveLayer(
                         0,0,getWidth(),getHeight(),null
                     );
@@ -2988,11 +2991,11 @@ public class MainActivity extends Activity {
                     p.setAlpha(255);
                     p.setStyle(Paint.Style.FILL);
                     p.setTypeface(
-                        Typeface.create("serif",Typeface.ITALIC)
+                        Typeface.create("sans-serif-medium",1)
                     );
                     p.setTextAlign(Paint.Align.LEFT);
-                    p.setTextSize(dp(30));
-                    p.setColor(LIGHT);
+                    p.setTextSize(dp(22));
+                    p.setColor(ORANGE);
                     String result=liveAnswer.startsWith("x =")?liveAnswer:"= "+liveAnswer;
                     float x=bounds.right+dp(12);
                     float y=bounds.centerY();
@@ -3014,7 +3017,7 @@ public class MainActivity extends Activity {
                     p.setAlpha(255);
                     p.setStyle(Paint.Style.FILL);
                     p.setTypeface(
-                        Typeface.create("serif",Typeface.ITALIC)
+                        Typeface.create("sans-serif-medium",1)
                     );
                     p.setTextAlign(Paint.Align.LEFT);
                     p.setTextSize(dp(22));
@@ -3047,15 +3050,15 @@ public class MainActivity extends Activity {
                     p.setAlpha(255);
                     p.setStyle(Paint.Style.FILL);
                     p.setTypeface(
-                        Typeface.create("serif",Typeface.ITALIC)
+                        Typeface.create("sans-serif-medium",1)
                     );
                     p.setTextAlign(Paint.Align.LEFT);
                     float available=getWidth()-dp(20);
-                    float textSize=dp(30);
+                    float textSize=dp(23);
                     for(int i=0;i<savedExpressions.size();i++){
                         String expression=savedExpressions.get(i);
                         String answer=savedAnswers.get(i).startsWith("x =")?savedAnswers.get(i):"= "+savedAnswers.get(i);
-                        float baseline=dp(40)+i*dp(42);
+                        float baseline=dp(28)+i*dp(35);
                         p.setTextSize(textSize);
                         float total=p.measureText(expression)+
                             dp(8)+p.measureText(answer);
@@ -3063,12 +3066,12 @@ public class MainActivity extends Activity {
                         if(total>available)
                             scale=available/total;
                         c.save();
-                        c.translate(dp(20),0);
+                        c.translate(dp(10),0);
                         c.scale(scale,1f);
                         p.setColor(DARK);
                         c.drawText(expression,0,baseline,p);
                         float x=p.measureText(expression)+dp(8);
-                        p.setColor(LIGHT);
+                        p.setColor(ORANGE);
                         c.drawText(answer,x,baseline,p);
                         c.restore();
                     }
@@ -3172,21 +3175,18 @@ public class MainActivity extends Activity {
             chipsRow.setGravity(Gravity.CENTER_VERTICAL);
             chipsScroll.addView(chipsRow,new HorizontalScrollView.LayoutParams(-2,-1));
             chipsScroll.setVisibility(View.GONE);
-            FrameLayout.LayoutParams chipsLp=new FrameLayout.LayoutParams(-1,dp(48));
-            chipsLp.gravity=Gravity.TOP;
-            chipsLp.setMargins(dp(14),dp(112),dp(14),0);
-            paperCard.addView(chipsScroll,chipsLp);
+            content.addView(chipsScroll,new LayoutParams(-1,dp(52)));
             // action row: Scan / Graph / Steps / Notebook
             LinearLayout actionsRow=new LinearLayout(MainActivity.this);
             String[] actionNames={"▣\nScan photo","∿\nGraph","≡\nSteps","▤\nNotebook"};
             for(int i=0;i<4;i++){
                 final int idx=i;
-                TextView b=aiLabel(actionNames[i],12,false,DARK);
-                b.setBackground(cardBg(cardColor(),26));
+                TextView b=aiLabel(actionNames[i],13,true,DARK);
+                b.setBackground(cardBg(cardColor(),24));
                 b.setElevation(dp(3));
                 popPress(b);
                 b.setOnClickListener(v->onAction(idx));
-                LayoutParams alp=new LayoutParams(0,dp(52),1);
+                LayoutParams alp=new LayoutParams(0,dp(58),1);
                 alp.setMargins(dp(3),dp(3),dp(3),dp(3));
                 actionsRow.addView(b,alp);
                 actionButtons[i]=b;
@@ -3195,7 +3195,7 @@ public class MainActivity extends Activity {
                     .setStartDelay(90+i*70L).setDuration(380)
                     .setInterpolator(new DecelerateInterpolator(1.7f)).start();
             }
-            content.addView(actionsRow,new LayoutParams(-1,dp(58)));
+            content.addView(actionsRow,new LayoutParams(-1,dp(64)));
             // expandable panel: steps / graph / notebook
             panelCard=new LinearLayout(MainActivity.this);
             panelCard.setOrientation(VERTICAL);
@@ -3219,29 +3219,10 @@ public class MainActivity extends Activity {
             panelContent.setOrientation(VERTICAL);
             panelScroll.addView(panelContent,new ScrollView.LayoutParams(-1,-2));
             panelCard.addView(panelScroll,new LayoutParams(-1,0,1));
-            panelCard.setVisibility(View.VISIBLE);
+            panelCard.setVisibility(View.GONE);
             LayoutParams panelLp=new LayoutParams(-1,dp(250));
             panelLp.setMargins(dp(2),dp(4),dp(2),dp(4));
             content.addView(panelCard,panelLp);
-            graphCard=new LinearLayout(MainActivity.this);
-            graphCard.setOrientation(HORIZONTAL);
-            graphCard.setGravity(Gravity.CENTER_VERTICAL);
-            graphCard.setBackground(cardBg(cardColor(),30));
-            graphCard.setElevation(dp(4));
-            graphCard.setPadding(dp(18),dp(8),dp(10),dp(8));
-            graphTitle=aiLabel("",16,false,DARK);
-            graphTitle.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
-            graphCard.addView(graphTitle,new LayoutParams(0,-1,1));
-            graphHolder=new LinearLayout(MainActivity.this);
-            graphCard.addView(graphHolder,new LayoutParams(0,-1,1.15f));
-            LayoutParams graphLp=new LayoutParams(-1,dp(128));
-            graphLp.setMargins(dp(2),dp(6),dp(2),dp(4));
-            content.addView(graphCard,graphLp);
-            TextView brand=aiLabel("M O J T A B A",13,false,
-                Color.argb(170,Color.red(DEEP),Color.green(DEEP),Color.blue(DEEP)));
-            content.addView(brand,new LayoutParams(-1,dp(38)));
-            refreshActionStyles();
-            refreshPanel();
             LinearLayout tools=new LinearLayout(MainActivity.this);
             tools.setGravity(Gravity.CENTER);
             ToolIcon eraser=new ToolIcon(true);
@@ -3274,22 +3255,18 @@ public class MainActivity extends Activity {
                 eraser.invalidate();
                 pencil.invalidate();
             });
-            eraser.setScaleX(.45f);eraser.setScaleY(.45f);
-            pencil.setScaleX(.45f);pencil.setScaleY(.45f);
-            tools.addView(eraser,new LayoutParams(dp(36),dp(38)));
-            tools.addView(pencil,new LayoutParams(dp(36),dp(38)));
+            eraser.setScaleX(.62f);eraser.setScaleY(.62f);
+            pencil.setScaleX(.62f);pencil.setScaleY(.62f);
+            tools.addView(eraser,new LayoutParams(dp(46),dp(42)));
+            tools.addView(pencil,new LayoutParams(dp(46),dp(42)));
             TextView back=toolButton("↶");
             TextView forward=toolButton("↷");
             back.setOnClickListener(v->undo());
             forward.setOnClickListener(v->redo());
-            back.setBackground(null);back.setTextSize(16);back.setText("↩");
-            forward.setBackground(null);forward.setTextSize(16);forward.setText("↪");
-            tools.addView(back,new LayoutParams(dp(32),dp(38)));
-            tools.addView(forward,new LayoutParams(dp(32),dp(38)));
-            TextView clearBtn=aiLabel("×",18,false,DARK);
-            popPress(clearBtn);
-            clearBtn.setOnClickListener(v->eraser.performClick());
-            tools.addView(clearBtn,new LayoutParams(dp(32),dp(38)));
+            back.setBackground(null);back.setTextSize(20);
+            forward.setBackground(null);forward.setTextSize(20);
+            tools.addView(back,new LayoutParams(dp(38),dp(42)));
+            tools.addView(forward,new LayoutParams(dp(38),dp(42)));
             FrameLayout.LayoutParams toolsLp=new FrameLayout.LayoutParams(-2,dp(46));
             toolsLp.gravity=Gravity.RIGHT|Gravity.BOTTOM;
             toolsLp.setMargins(0,0,dp(10),dp(4));
@@ -3363,7 +3340,6 @@ public class MainActivity extends Activity {
         }
         ArrayList<String> buildSteps(String raw){
             ArrayList<String> steps=new ArrayList<>();
-            stepNotes.clear();
             String s=normalizeMath(raw);
             steps.add(prettyMath(raw));
             try{
@@ -3375,15 +3351,11 @@ public class MainActivity extends Activity {
                     double aR=evalWithX(right,1)-evalWithX(right,0);
                     double bR=evalWithX(right,0);
                     double a=aL-aR,b=bR-bL;
-                    if(Math.abs(aR)<1e-9&&Math.abs(bL)>1e-9){
-                        steps.add(fmt(aL)+"x = "+fmt(bR)+(bL>0?" − ":" + ")+fmt(Math.abs(bL)));
-                        stepNotes.add("move "+fmt(bL));
-                    }
                     if(Math.abs(bL)>1e-9||Math.abs(aR)>1e-9)
                         steps.add(fmt(a)+"x = "+fmt(b));
                     if(Math.abs(a-1)>1e-9&&Math.abs(a)>1e-9)
-                        steps.add("x = "+fmt(b)+" ÷ "+fmt(a)+" = "+fmt(b/a));
-                    else steps.add("x = "+fmt(b/a));
+                        steps.add("x = "+fmt(b)+" ÷ "+fmt(a));
+                    steps.add("x = "+fmt(b/a));
                     return steps;
                 }
                 String work=s;
@@ -3483,7 +3455,6 @@ public class MainActivity extends Activity {
             liveAnswer=answer.equals("graph")?"":answer;
             liveResultVisible=!answer.equals("graph");
             paper.invalidate();
-            if(panelCard!=null)refreshPanel();
             if(writeRunnable!=null)handler.removeCallbacks(writeRunnable);
             if(liveResultVisible){
                 writeRunnable=()->startTransferAnimation();
@@ -3494,17 +3465,8 @@ public class MainActivity extends Activity {
         // ---------- actions / panel ----------
         void onAction(int idx){
             if(idx==0){showScanChooser();return;}
-            if(idx==1){
-                refreshGraphCard();
-                if(contentScrollRef!=null)
-                    contentScrollRef.post(()->contentScrollRef.fullScroll(View.FOCUS_DOWN));
-                graphCard.setScaleX(.97f);graphCard.setScaleY(.97f);
-                graphCard.animate().scaleX(1f).scaleY(1f).setDuration(340)
-                    .setInterpolator(new OvershootInterpolator(1.6f)).start();
-                return;
-            }
             int panel=idx-1; // 0 graph,1 steps,2 notebook
-            if(activePanel==panel){refreshPanel();return;}
+            if(activePanel==panel){hidePanel();return;}
             activePanel=panel;
             refreshActionStyles();
             refreshPanel();
@@ -3512,8 +3474,8 @@ public class MainActivity extends Activity {
         }
         void refreshActionStyles(){
             for(int i=0;i<4;i++){
-                boolean active=i>0&&(i-1)==activePanel;
-                actionButtons[i].setBackground(active?accentBg(26):cardBg(cardColor(),26));
+                boolean active=(i-1)==activePanel;
+                actionButtons[i].setBackground(active?accentBg(24):cardBg(cardColor(),24));
                 actionButtons[i].setTextColor(active?Color.WHITE:DARK);
             }
         }
@@ -3531,17 +3493,7 @@ public class MainActivity extends Activity {
             panelCard.animate().alpha(0f).translationY(dp(16)).setDuration(220)
                 .withEndAction(()->panelCard.setVisibility(View.GONE)).start();
         }
-        void refreshGraphCard(){
-            if(graphHolder==null)return;
-            String fn=currentFunction();
-            graphTitle.setText("Graph   y = "+prettyMath(fn));
-            graphHolder.removeAllViews();
-            GraphView gv=new GraphView(fn);
-            graphHolder.addView(gv,new LayoutParams(-1,-1));
-            gv.startDrawAnimation();
-        }
         void refreshPanel(){
-            refreshGraphCard();
             panelContent.removeAllViews();
             pdfButton.setVisibility(activePanel==0?View.GONE:View.VISIBLE);
             if(activePanel==1){
@@ -3562,11 +3514,6 @@ public class MainActivity extends Activity {
                     eq.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
                     eq.setPadding(dp(14),0,0,0);
                     row.addView(eq,new LayoutParams(0,dp(46),1));
-                    if(i==1&&!stepNotes.isEmpty()){
-                        TextView note=aiLabel(stepNotes.get(0),13,false,
-                            Color.argb(150,Color.red(DARK),Color.green(DARK),Color.blue(DARK)));
-                        row.addView(note,new LayoutParams(-2,dp(46)));
-                    }
                     panelContent.addView(row,new LayoutParams(-1,dp(48)));
                     row.setAlpha(0f);row.setTranslationX(dp(26));
                     row.animate().alpha(1f).translationX(0f)
