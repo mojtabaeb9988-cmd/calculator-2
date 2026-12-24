@@ -1,0 +1,3142 @@
+package com.example.calc;
+import android.app.*;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Build;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
+import android.view.WindowManager;
+import android.util.Rational;
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.view.*;
+import android.view.animation.*;
+import android.widget.*;
+import android.animation.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.math.BigDecimal;
+import com.google.mlkit.common.MlKitException;
+import com.google.mlkit.common.model.DownloadConditions;
+import com.google.mlkit.common.model.RemoteModelManager;
+import com.google.mlkit.vision.digitalink.recognition.*;
+public class MainActivity extends Activity {
+    int BG=Color.rgb(255,251,245);
+    int BUTTON=Color.rgb(255,253,248);
+    int DARK=Color.rgb(39,47,64);
+    int ORANGE=Color.rgb(255,120,20);
+    int DEEP=Color.rgb(195,65,5);
+    int LIGHT=Color.rgb(255,125,15);
+    boolean darkMode=false;
+    int themeId=0;
+    int boardColor=Color.rgb(247,240,228);
+    int boardTop=Color.rgb(255,252,245);
+    int boardBottom=Color.rgb(239,230,215);
+    int keyStroke=Color.rgb(231,220,205);
+    boolean engineeringMode=false;
+    boolean pendingEngineeringToggle=false;
+    Keypad keypadView;
+    LinearLayout converterPanel;
+    boolean converterMode=false;
+    TextView engineeringToggle;
+    TextView convertToggle;
+    void loadTheme(){
+        SharedPreferences prefs=getSharedPreferences("calculator_settings",MODE_PRIVATE);
+        darkMode=prefs.getBoolean("dark_mode",false);
+        themeId=prefs.getInt("calculator_theme",0);
+        // Migrate selections from the previous theme list (which contained Neon).
+        if(!prefs.getBoolean("calculator_theme_migrated_v2",false)){
+            if(themeId==2)themeId=0;       // removed Neon -> Classic
+            else if(themeId==3)themeId=2;  // Water
+            else if(themeId==4)themeId=3;  // Grass
+            prefs.edit().putInt("calculator_theme",themeId)
+                .putBoolean("calculator_theme_migrated_v2",true).apply();
+        }
+        if(darkMode){
+            BG=Color.rgb(20,23,30);
+            BUTTON=Color.rgb(34,39,49);
+            DARK=Color.rgb(238,241,247);
+            ORANGE=Color.rgb(255,145,55);
+            DEEP=Color.rgb(255,155,75);
+            LIGHT=Color.rgb(255,180,95);
+        }else{
+            BG=Color.rgb(255,251,245);
+            BUTTON=Color.rgb(255,253,248);
+            DARK=Color.rgb(39,47,64);
+            ORANGE=Color.rgb(255,120,20);
+            DEEP=Color.rgb(195,65,5);
+            LIGHT=Color.rgb(255,125,15);
+        }
+        boardColor=darkMode?Color.rgb(29,34,44):Color.rgb(247,240,228);
+        boardTop=darkMode?Color.rgb(39,47,62):Color.rgb(255,252,245);
+        boardBottom=darkMode?Color.rgb(24,29,39):Color.rgb(239,230,215);
+        keyStroke=darkMode?Color.rgb(74,84,102):Color.rgb(231,220,205);
+        if(themeId==1){ // iOS glass
+            BG=darkMode?Color.rgb(20,28,42):Color.rgb(226,237,248);
+            boardColor=darkMode?Color.rgb(35,43,58):Color.rgb(220,231,242);
+            boardTop=darkMode?Color.rgb(80,103,128):Color.rgb(250,253,255);
+            boardBottom=darkMode?Color.rgb(32,48,68):Color.rgb(190,211,231);
+            BUTTON=darkMode?Color.argb(205,82,101,124):Color.argb(205,247,252,255);
+            DEEP=darkMode?Color.rgb(150,205,255):Color.rgb(45,112,180);
+            LIGHT=darkMode?Color.rgb(110,180,245):Color.rgb(105,175,235);
+            ORANGE=darkMode?Color.rgb(75,155,235):Color.rgb(75,150,225);
+            keyStroke=darkMode?Color.rgb(145,175,205):Color.rgb(255,255,255);
+        }else if(themeId==2){ // water
+            boardColor=Color.rgb(216,241,246); boardTop=Color.rgb(244,254,255); boardBottom=Color.rgb(174,222,235);
+            BG=Color.rgb(226,246,249); BUTTON=Color.rgb(245,253,255); DARK=Color.rgb(25,75,94);
+            DEEP=Color.rgb(0,126,165); LIGHT=Color.rgb(70,190,215); ORANGE=Color.rgb(0,150,190);
+            keyStroke=Color.rgb(150,210,225);
+        }else if(themeId==3){ // grass
+            boardColor=Color.rgb(224,239,211); boardTop=Color.rgb(249,255,241); boardBottom=Color.rgb(190,220,168);
+            BG=Color.rgb(235,246,226); BUTTON=Color.rgb(250,255,246); DARK=Color.rgb(43,75,42);
+            DEEP=Color.rgb(65,130,45); LIGHT=Color.rgb(135,190,75); ORANGE=Color.rgb(90,155,45);
+            keyStroke=Color.rgb(175,207,151);
+        }else if(themeId==4){ // black glass with orange controls
+            BG=Color.rgb(7,9,13);
+            boardColor=Color.rgb(13,17,24);
+            boardTop=Color.rgb(25,31,42);
+            boardBottom=Color.rgb(8,11,17);
+            BUTTON=Color.argb(112,190,205,225);
+            DARK=Color.rgb(248,250,255);
+            ORANGE=Color.rgb(255,112,24);
+            LIGHT=Color.rgb(255,174,65);
+            DEEP=Color.rgb(255,150,65);
+            keyStroke=Color.argb(150,225,235,250);
+                }else if(themeId==5){ // Light Minimal
+            BG=Color.rgb(250,250,252);
+            boardColor=Color.rgb(245,245,247);
+            boardTop=Color.rgb(255,255,255);
+            boardBottom=Color.rgb(240,240,244);
+            BUTTON=Color.rgb(255,255,255);
+            DARK=Color.rgb(28,28,32);
+            ORANGE=Color.rgb(28,28,32);
+            LIGHT=Color.rgb(58,58,64);
+            DEEP=Color.rgb(28,28,32);
+            keyStroke=Color.rgb(228,228,234);
+        }
+    }
+    String input="0",expression="",op="";
+    double first=0;
+    boolean newInput=false;
+    boolean finished=false;
+    boolean ai=false;
+    TextView display;
+    ScrollView scroll;
+    ArrayList<String> history=new ArrayList<>();
+    FrameLayout pages;
+    LinearLayout mainRoot;
+    View calculator;
+    InkPage ink;
+    DrawPlanPage planPage;
+    SwitchBar bar;
+    LinearLayout.LayoutParams originalPagesLp;
+    LinearLayout.LayoutParams originalBarLp;
+    LinearLayout floatingContent;
+    WindowManager windowManager;
+    View floatingView;
+    WindowManager.LayoutParams floatingParams;
+    boolean floatingShown=false;
+    boolean waitingOverlayPermission=false;
+    boolean restoreRequested=false;
+    boolean pendingThemeRecreate=false;
+    TextView brandC;
+    int dp(float v){
+        return (int)(v*getResources().getDisplayMetrics().density+.5f);
+    }
+    public void onCreate(Bundle b){
+        super.onCreate(b);
+        loadTheme();
+        ai=getSharedPreferences("calculator_settings",MODE_PRIVATE).getBoolean("last_ai_page",false);
+        applySystemBarTheme();
+        LinearLayout root=new LinearLayout(this);
+        mainRoot=root;
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+        root.setPadding(dp(8),dp(8),dp(8),0);
+        pages=new FrameLayout(this);
+        calculator=makeCalculator();
+        ink=new InkPage();
+        planPage=new DrawPlanPage();
+        pages.addView(calculator);
+        pages.addView(ink);
+        pages.addView(planPage);
+        ink.setVisibility(ai?View.VISIBLE:View.GONE);
+        calculator.setVisibility(ai?View.GONE:View.VISIBLE);
+        planPage.setVisibility(View.GONE);
+        originalPagesLp=new LinearLayout.LayoutParams(-1,0,1);
+        root.addView(pages,originalPagesLp);
+        bar=new SwitchBar();
+        bar.pos=ai?1f:0f;
+        originalBarLp=new LinearLayout.LayoutParams(-1,dp(76));
+        originalBarLp.setMargins(dp(18),dp(4),dp(18),dp(10));
+        root.addView(bar,originalBarLp);
+        if(b==null){
+            showPremiumIntro(root);
+        }else{
+            setContentView(root);
+            applySystemBarTheme();
+        }
+    }
+    void applySystemBarTheme(){
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        boolean darkUi=darkMode||themeId==4;
+        if(Build.VERSION.SDK_INT>=23){
+            View decor=getWindow().getDecorView();
+            int flags=decor.getSystemUiVisibility();
+            if(darkUi) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            else flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if(Build.VERSION.SDK_INT>=26){
+                if(darkUi) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                else flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            decor.setSystemUiVisibility(flags);
+        }
+    }
+    LinearLayout makeBrandWord(String word,boolean orangeFirst){
+        LinearLayout line=new LinearLayout(this);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER);
+        line.setClipChildren(false);
+        line.setClipToPadding(false);
+        Typeface face=Typeface.create("sans-serif-black",Typeface.NORMAL);
+        for(int i=0;i<word.length();i++){
+            TextView letter=new TextView(this);
+            letter.setText(String.valueOf(word.charAt(i)));
+            letter.setTextColor(orangeFirst && i==0 ? Color.rgb(255,145,0) : Color.rgb(12,16,20));
+            letter.setTextSize(43);
+            letter.setTypeface(face);
+            letter.setIncludeFontPadding(false);
+            letter.setGravity(Gravity.CENTER);
+            line.addView(letter,new LinearLayout.LayoutParams(-2,-2));
+            letter.setCameraDistance(dp(1200));
+            final long delay=i*25L;
+            letter.setRotationY(-85f);
+            letter.setAlpha(0f);
+            letter.postDelayed(()->letter.animate().alpha(1f).rotationY(0f)
+                .setDuration(340).setInterpolator(new DecelerateInterpolator(1.6f)).start(),delay+60);
+        }
+        return line;
+    }
+    void showPremiumIntro(View appRoot){
+        getWindow().setStatusBarColor(Color.WHITE);
+        getWindow().setNavigationBarColor(Color.WHITE);
+        if(Build.VERSION.SDK_INT>=23){
+            View decor=getWindow().getDecorView();
+            int flags=decor.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if(Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility(flags);
+        }
+
+        FrameLayout transition=new FrameLayout(this);
+        transition.setBackgroundColor(Color.WHITE);
+        transition.setClipChildren(false);
+        transition.setClipToPadding(false);
+
+        // Keep the complete app beneath the intro; reveal it only after the crystal pass.
+        if(appRoot.getParent() instanceof ViewGroup)
+            ((ViewGroup)appRoot.getParent()).removeView(appRoot);
+        transition.addView(appRoot,new FrameLayout.LayoutParams(-1,-1));
+        // Keep the real calculator completely hidden during the white logo intro.
+        // INVISIBLE preserves its measured layout without drawing it over the logo.
+        appRoot.setVisibility(View.INVISIBLE);
+        appRoot.setAlpha(1f);
+        appRoot.setScaleX(1f);
+        appRoot.setScaleY(1f);
+        appRoot.setTranslationY(0f);
+
+        FrameLayout logoLayer=new FrameLayout(this);
+        logoLayer.setClipChildren(false);
+        logoLayer.setClipToPadding(false);
+        LinearLayout logo=new LinearLayout(this);
+        logo.setOrientation(LinearLayout.VERTICAL);
+        logo.setGravity(Gravity.CENTER);
+        logo.setClipChildren(false);
+        logo.setClipToPadding(false);
+        logo.addView(makeBrandWord("Premium",false));
+        LinearLayout second=makeBrandWord("Calculator",true);
+        LinearLayout.LayoutParams secondLp=new LinearLayout.LayoutParams(-2,-2);
+        secondLp.topMargin=-dp(3);
+        logo.addView(second,secondLp);
+        logoLayer.addView(logo,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
+        transition.addView(logoLayer,new FrameLayout.LayoutParams(-1,-1));
+
+        CrystalPassView crystal=new CrystalPassView(this);
+        crystal.setAlpha(0f);
+        transition.addView(crystal,new FrameLayout.LayoutParams(-1,-1));
+        setContentView(transition);
+
+        // Let the complete PREMIUM CALCULATOR wordmark settle before the camera move.
+        new Handler(Looper.getMainLooper()).postDelayed(()->{
+            if(isFinishing() || isDestroyed())return;
+            // Keep the intro status/navigation bars white until the app is revealed.
+            logoLayer.post(()->{
+                if(isFinishing() || isDestroyed())return;
+
+                // Camera target is the CENTER OF THE WHOLE WORDMARK, not the orange C.
+                logoLayer.setPivotX(logoLayer.getWidth()/2f);
+                logoLayer.setPivotY(logoLayer.getHeight()/2f);
+                logoLayer.setCameraDistance(dp(1800));
+
+                // A slower cinematic push-in makes the full title readable while approaching.
+                logoLayer.animate().scaleX(10.5f).scaleY(10.5f)
+                    .setDuration(520)
+                    .setInterpolator(new AccelerateInterpolator(1.15f)).start();
+
+                ValueAnimator glassAnimator=ValueAnimator.ofFloat(0f,1f);
+                glassAnimator.setDuration(520);
+                glassAnimator.setInterpolator(new DecelerateInterpolator(1.05f));
+                glassAnimator.addUpdateListener(a->{
+                    float value=(Float)a.getAnimatedValue();
+                    crystal.setProgress(value);
+                    crystal.setAlpha(Math.min(1f,value*1.25f));
+                });
+                glassAnimator.start();
+
+                // Hold the crystal crossing briefly, then hand over to the app's own entrance.
+                logoLayer.animate().alpha(0f).setStartDelay(380).setDuration(140)
+                    .withEndAction(()->{
+                        if(isFinishing() || isDestroyed())return;
+                        if(appRoot.getParent() instanceof ViewGroup)
+                            ((ViewGroup)appRoot.getParent()).removeView(appRoot);
+                        appRoot.setVisibility(View.VISIBLE);
+                        setContentView(appRoot);
+                        applySystemBarTheme();
+                        animateAppEntrance();
+                    }).start();
+            });
+        },650);
+    }
+
+    // Animated translucent crystal lens with orange and electric-blue reflections.
+    class CrystalPassView extends View{
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        float progress=0f;
+        CrystalPassView(android.content.Context context){super(context);setLayerType(View.LAYER_TYPE_HARDWARE,null);}
+        void setProgress(float value){progress=value;invalidate();}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            if(progress<=0f)return;
+            float w=getWidth(),h=getHeight();
+            float cx=w*.5f,cy=h*.5f;
+            float max=Math.max(w,h)*.78f;
+            float radius=dp(35)+max*progress;
+            int save=canvas.save();
+
+            // Soft blue and orange light blooming through the glass.
+            paint.setShader(new RadialGradient(cx-w*.17f,cy-h*.12f,
+                Math.max(dp(40),radius*.72f),
+                new int[]{Color.argb((int)(105*(1f-progress*.35f)),85,185,255),
+                    Color.argb((int)(42*(1f-progress*.25f)),40,125,220),Color.TRANSPARENT},
+                null,Shader.TileMode.CLAMP));
+            canvas.drawRect(0,0,w,h,paint);
+            paint.setShader(new RadialGradient(cx+w*.19f,cy+h*.12f,
+                Math.max(dp(35),radius*.58f),
+                new int[]{Color.argb((int)(105*(1f-progress*.35f)),255,145,55),
+                    Color.argb((int)(38*(1f-progress*.25f)),255,95,25),Color.TRANSPARENT},
+                null,Shader.TileMode.CLAMP));
+            canvas.drawRect(0,0,w,h,paint);
+            paint.setShader(null);
+
+            // Expanding glass rings and fine refracted edges.
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1.5f));
+            paint.setColor(Color.argb((int)(125*(1f-progress*.45f)),225,245,255));
+            canvas.drawCircle(cx,cy,radius*.48f,paint);
+            paint.setStrokeWidth(dp(2f));
+            paint.setColor(Color.argb((int)(115*(1f-progress*.5f)),75,170,245));
+            canvas.drawCircle(cx,cy,radius*.64f,paint);
+            paint.setStrokeWidth(dp(2f));
+            paint.setColor(Color.argb((int)(115*(1f-progress*.5f)),255,145,65));
+            canvas.drawCircle(cx,cy,radius*.78f,paint);
+
+            // Diagonal crystal reflections sweep across the screen.
+            paint.setStrokeWidth(dp(2.2f));
+            paint.setColor(Color.argb((int)(150*(1f-progress)),210,240,255));
+            canvas.drawLine(-w*.15f,cy+radius*.35f,w*.72f,cy-radius*.72f,paint);
+            paint.setStrokeWidth(dp(1.5f));
+            paint.setColor(Color.argb((int)(145*(1f-progress)),255,160,85));
+            canvas.drawLine(w*.28f,cy+radius*.78f,w*1.12f,cy-radius*.28f,paint);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.restoreToCount(save);
+        }
+    }
+    void animateAppEntrance(){
+        if(pages!=null){
+            for(int i=0;i<pages.getChildCount();i++){
+                View child=pages.getChildAt(i);
+                if(child.getVisibility()!=View.VISIBLE)continue;
+                child.setAlpha(0f);
+                // Start much farther away, then rush forward into its normal position.
+                child.setScaleX(.58f);
+                child.setScaleY(.58f);
+                child.setTranslationY(dp(46));
+                child.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                    .translationY(0f).setStartDelay(65+i*30L).setDuration(430)
+                    .setInterpolator(new DecelerateInterpolator(1.8f)).start();
+            }
+        }
+        if(bar!=null){
+            bar.setAlpha(0f);
+            // The bottom switch bar also approaches from farther away, slightly after the keypad.
+            bar.setScaleX(.62f);
+            bar.setScaleY(.62f);
+            bar.setTranslationY(dp(52));
+            bar.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                .setStartDelay(95).setDuration(450)
+                .setInterpolator(new DecelerateInterpolator(1.8f)).start();
+        }
+    }
+
+    View makeCalculator(){
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout upper=new LinearLayout(this);
+        upper.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout toolbar=new LinearLayout(this);
+        IconView h=new IconView(false);
+        IconView s=new IconView(true);
+        h.setOnClickListener(v->showHistory());
+        s.setOnClickListener(v->showSettings());
+        toolbar.addView(h,new LinearLayout.LayoutParams(dp(52),dp(48)));
+        toolbar.addView(
+            new Space(this),
+            new LinearLayout.LayoutParams(0,1,1)
+        );
+        MinimizeView minimize=new MinimizeView();
+        minimize.setOnClickListener(v->minimizeCalculator());
+        minimize.setContentDescription("کوچک کردن ماشین حساب");
+        toolbar.addView(minimize,
+            new LinearLayout.LayoutParams(dp(52),dp(48)));
+        toolbar.addView(
+            new Space(this),
+            new LinearLayout.LayoutParams(0,1,1)
+        );
+        toolbar.addView(s,new LinearLayout.LayoutParams(dp(52),dp(48)));
+        upper.addView(toolbar);
+        scroll=new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setFillViewport(true);
+        scroll.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        display=new TextView(this);
+        display.setText("0");
+        display.setTextColor(DARK);
+        display.setTextSize(42);
+        display.setSingleLine(false);
+        display.setMaxLines(30);
+        display.setHorizontallyScrolling(false);
+        display.setGravity(Gravity.RIGHT|Gravity.BOTTOM);
+        display.setTextDirection(View.TEXT_DIRECTION_LTR);
+        display.setTypeface(Typeface.create("sans-serif-medium",0));
+        display.setLetterSpacing(-0.025f);
+        display.setPadding(dp(5),dp(8),dp(8),dp(12));
+        scroll.addView(
+            display,
+            new ScrollView.LayoutParams(-1,-2)
+        );
+        upper.addView(
+            scroll,
+            new LinearLayout.LayoutParams(-1,0,1)
+        );
+        box.addView(upper,new LinearLayout.LayoutParams(-1,0,34));
+        LinearLayout modeRow=new LinearLayout(this);
+        modeRow.setOrientation(LinearLayout.HORIZONTAL);
+        modeRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        modeRow.setGravity(Gravity.CENTER_VERTICAL);
+        modeRow.setPadding(dp(18),0,dp(18),0);
+        LinearLayout scientificGroup=new LinearLayout(this);
+        scientificGroup.setOrientation(LinearLayout.HORIZONTAL);
+        scientificGroup.setGravity(Gravity.CENTER);
+        scientificGroup.setPadding(dp(5),0,dp(7),0);
+        GradientDrawable scientificOutline=new GradientDrawable();
+        scientificOutline.setColor(Color.TRANSPARENT);
+        scientificOutline.setCornerRadius(dp(7));
+        scientificOutline.setStroke(dp(1),DEEP);
+        scientificGroup.setBackground(scientificOutline);
+        engineeringToggle=new TextView(this);
+        engineeringToggle.setText("ƒx");
+        engineeringToggle.setTextColor(DEEP);
+        engineeringToggle.setTextSize(17);
+        engineeringToggle.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        engineeringToggle.setGravity(Gravity.CENTER);
+        engineeringToggle.setBackgroundColor(Color.TRANSPARENT);
+        engineeringToggle.setContentDescription("تبدیل به حالت Scientific");
+        engineeringToggle.setOnClickListener(v->toggleEngineeringMode());
+        scientificGroup.addView(engineeringToggle,
+            new LinearLayout.LayoutParams(dp(30),dp(28)));
+        TextView modeLabel=new TextView(this);
+        modeLabel.setText("Scientific");
+        modeLabel.setTextColor(DEEP);
+        modeLabel.setTextSize(11);
+        modeLabel.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        modeLabel.setGravity(Gravity.CENTER_VERTICAL);
+        modeLabel.setPadding(dp(3),0,dp(2),0);
+        scientificGroup.addView(modeLabel,
+            new LinearLayout.LayoutParams(-2,dp(28)));
+        scientificGroup.setOnClickListener(v->toggleEngineeringMode());
+        modeRow.addView(scientificGroup,
+            new LinearLayout.LayoutParams(-2,dp(30)));
+        modeRow.addView(new Space(this),new LinearLayout.LayoutParams(0,1,1));
+        TextView convertButton=new TextView(this);
+        convertToggle=convertButton;
+        convertButton.setText("Convert");
+        convertButton.setTextColor(DEEP);
+        convertButton.setTextSize(12);
+        convertButton.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        convertButton.setGravity(Gravity.CENTER);
+        convertButton.setPadding(dp(12),0,dp(12),0);
+        GradientDrawable convertOutline=new GradientDrawable();
+        convertOutline.setColor(Color.TRANSPARENT);
+        convertOutline.setCornerRadius(dp(7));
+        convertOutline.setStroke(dp(1),DEEP);
+        convertButton.setBackground(convertOutline);
+        convertButton.setContentDescription("مبدل واحدها");
+        convertButton.setOnClickListener(v->toggleConverterMode());
+        modeRow.addView(convertButton,
+            new LinearLayout.LayoutParams(-2,dp(30)));
+        TextView planButton=new TextView(this);
+        planButton.setText("Draw & Plan");
+        planButton.setTextColor(DEEP);
+        planButton.setTextSize(11);
+        planButton.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        planButton.setGravity(Gravity.CENTER);
+        planButton.setPadding(dp(8),0,dp(8),0);
+        GradientDrawable planOutline=new GradientDrawable();
+        planOutline.setColor(Color.TRANSPARENT);
+        planOutline.setCornerRadius(dp(7));
+        planOutline.setStroke(dp(1),DEEP);
+        planButton.setBackground(planOutline);
+        planButton.setOnClickListener(v->openDrawPlan());
+        modeRow.addView(planButton,new LinearLayout.LayoutParams(-2,dp(30)));
+        box.addView(modeRow,new LinearLayout.LayoutParams(-1,dp(34)));
+        keypadView=new Keypad();
+        Keypad keypad=keypadView;
+        keypad.setTranslationY(dp(6));
+        box.addView(keypad,new LinearLayout.LayoutParams(-1,0,57));
+        converterPanel=createConverterPanel();
+        converterPanel.setVisibility(View.GONE);
+        box.addView(converterPanel,new LinearLayout.LayoutParams(-1,0,57));
+        Signature signature=new Signature();
+        signature.setTranslationY(dp(6));
+        box.addView(signature,new LinearLayout.LayoutParams(-1,0,5));
+        box.addView(new Space(this),new LinearLayout.LayoutParams(-1,0,4));
+        return box;
+    }
+    void toggleEngineeringMode(){
+        if(keypadView==null)return;
+        if(converterMode){
+            pendingEngineeringToggle=true;
+            toggleConverterMode();
+            return;
+        }
+        performEngineeringFlip();
+    }
+    void performEngineeringFlip(){
+        if(keypadView==null)return;
+        if(keypadView.getAnimation()!=null)
+            keypadView.clearAnimation();
+        keypadView.animate().cancel();
+        keypadView.setCameraDistance(dp(4200));
+        keypadView.animate()
+            .rotationY(86f)
+            .alpha(.35f)
+            .setDuration(175)
+            .setInterpolator(new AccelerateInterpolator())
+            .withEndAction(()->{
+                engineeringMode=!engineeringMode;
+                keys=engineeringMode?engineeringKeys:standardKeys;
+                engineeringToggle.setText(engineeringMode?"ƒ":"ƒx");
+                engineeringToggle.setContentDescription(
+                    engineeringMode?"بازگشت به حالت Standard":"تبدیل به حالت Scientific"
+                );
+                View parent= (View) engineeringToggle.getParent();
+                if(parent instanceof LinearLayout){
+                    LinearLayout row=(LinearLayout)parent;
+                    if(row.getChildCount()>1 && row.getChildAt(1) instanceof TextView){
+                        ((TextView)row.getChildAt(1)).setText(
+                            engineeringMode?"Standard":"Scientific"
+                        );
+                    }
+                }
+                keypadView.invalidate();
+                keypadView.setRotationY(-86f);
+                keypadView.setAlpha(.35f);
+                keypadView.animate()
+                    .rotationY(0f)
+                    .alpha(1f)
+                    .setDuration(245)
+                    .setInterpolator(new DecelerateInterpolator(1.5f))
+                    .start();
+            })
+            .start();
+    }
+    void minimizeCalculator(){
+        if(Build.VERSION.SDK_INT>=23 && !Settings.canDrawOverlays(this)){
+            waitingOverlayPermission=true;
+            Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:"+getPackageName()));
+            startActivity(i);
+            return;
+        }
+        showFloatingCalculator();
+    }
+    @Override
+    public void onBackPressed(){
+        if(floatingShown){
+            restoreFullScreen();
+            return;
+        }
+        if(planPage!=null && planPage.getVisibility()==View.VISIBLE){
+            closeDrawPlan();
+            return;
+        }
+        super.onBackPressed();
+    }
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event){
+        if(floatingShown && event.getKeyCode()==KeyEvent.KEYCODE_BACK){
+            if(event.getAction()==KeyEvent.ACTION_UP)
+                restoreFullScreen();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+    @Override
+    protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if(floatingShown)
+            restoreRequested=true;
+    }
+    @Override
+    protected void onResume(){
+        super.onResume();
+        if(restoreRequested){
+            restoreRequested=false;
+            closeFloatingCalculator();
+            if(pendingThemeRecreate){
+                pendingThemeRecreate=false;
+                recreate();
+                return;
+            }
+        }
+        if(waitingOverlayPermission){
+            waitingOverlayPermission=false;
+            if(Build.VERSION.SDK_INT<23 || Settings.canDrawOverlays(this))
+                showFloatingCalculator();
+        }
+    }
+    void showFloatingCalculator(){
+        if(floatingShown || pages==null || bar==null || mainRoot==null)return;
+        if(Build.VERSION.SDK_INT>=23 && !Settings.canDrawOverlays(this))return;
+        windowManager=(WindowManager)getSystemService(WINDOW_SERVICE);
+        if(windowManager==null)return;
+        ViewGroup pagesParent=(ViewGroup)pages.getParent();
+        ViewGroup barParent=(ViewGroup)bar.getParent();
+        if(pagesParent!=null)pagesParent.removeView(pages);
+        if(barParent!=null)barParent.removeView(bar);
+        LinearLayout shell=new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setBackground(makeRound(BG,dp(20)));
+        shell.setClipToOutline(true);
+        shell.setElevation(dp(14));
+        shell.setPadding(dp(5),dp(5),dp(5),dp(3));
+        LinearLayout head=new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(dp(8),0,dp(8),0);
+        head.setBackground(makeRound(darkMode?Color.rgb(43,49,61):Color.rgb(242,231,214),dp(16)));
+        TextView caption=new TextView(this);
+        caption.setText("ماشین حساب");
+        caption.setTextColor(DARK);
+        caption.setTextSize(14);
+        caption.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        caption.setGravity(Gravity.CENTER);
+        head.addView(caption,new LinearLayout.LayoutParams(0,dp(42),1));
+        RestoreWindowIcon restore=new RestoreWindowIcon();
+        restore.setContentDescription("بازگشت به حالت تمام صفحه");
+        LinearLayout.LayoutParams restoreLp=new LinearLayout.LayoutParams(dp(38),dp(42));
+        restoreLp.setMargins(0,0,dp(10),0);
+        head.addView(restore,restoreLp);
+        TextView close=new TextView(this);
+        close.setText("×");
+        close.setTextSize(27);
+        close.setTextColor(DEEP);
+        close.setGravity(Gravity.CENTER);
+        close.setContentDescription("بستن کامل ماشین حساب شناور");
+        head.addView(close,new LinearLayout.LayoutParams(dp(38),dp(42)));
+        shell.addView(head,new LinearLayout.LayoutParams(-1,dp(42)));
+        floatingContent=new LinearLayout(this);
+        floatingContent.setOrientation(LinearLayout.VERTICAL);
+        floatingContent.addView(pages,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout.LayoutParams floatingBarLp=new LinearLayout.LayoutParams(-1,dp(58));
+        floatingBarLp.setMargins(dp(8),dp(1),dp(40),dp(4));
+        floatingContent.addView(bar,floatingBarLp);
+        shell.addView(floatingContent,new LinearLayout.LayoutParams(-1,0,1));
+        restore.setOnClickListener(v->restoreFullScreen());
+        close.setOnClickListener(v->closeFloatingAndExit());
+        caption.setOnTouchListener(new View.OnTouchListener(){
+            float sx,sy; int ox,oy;
+            public boolean onTouch(View v,MotionEvent e){
+                if(e.getAction()==MotionEvent.ACTION_DOWN){
+                    sx=e.getRawX(); sy=e.getRawY();
+                    ox=floatingParams.x; oy=floatingParams.y;
+                    return true;
+                }
+                if(e.getAction()==MotionEvent.ACTION_MOVE){
+                    floatingParams.x=ox+(int)(e.getRawX()-sx);
+                    floatingParams.y=oy+(int)(e.getRawY()-sy);
+                    try{windowManager.updateViewLayout(floatingView,floatingParams);}catch(Exception ignored){}
+                    return true;
+                }
+                return e.getAction()==MotionEvent.ACTION_UP;
+            }
+        });
+        int type=Build.VERSION.SDK_INT>=26?
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:
+            WindowManager.LayoutParams.TYPE_PHONE;
+        int screenW=getResources().getDisplayMetrics().widthPixels;
+        int screenH=getResources().getDisplayMetrics().heightPixels;
+        int width=Math.max(dp(250),(int)(screenW*.74f));
+        int height=Math.max(dp(420),(int)(screenH*.54f));
+        height=Math.min(height,screenH-dp(70));
+        floatingParams=new WindowManager.LayoutParams(width,height,type,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN |
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL |
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT);
+        floatingParams.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;
+        floatingParams.x=0;
+        floatingParams.y=Math.max(dp(35),(screenH-height)/2);
+        FrameLayout floatingFrame=new FrameLayout(this){
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event){
+                if(floatingShown && event.getKeyCode()==KeyEvent.KEYCODE_BACK){
+                    if(event.getAction()==KeyEvent.ACTION_UP)
+                        restoreFullScreen();
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        floatingFrame.setFocusableInTouchMode(true);
+        floatingFrame.setBackgroundColor(Color.TRANSPARENT);
+        floatingFrame.addView(shell,new FrameLayout.LayoutParams(-1,-1));
+        ResizeHandle resizeHandle=new ResizeHandle();
+        FrameLayout.LayoutParams resizeLp=new FrameLayout.LayoutParams(dp(38),dp(38),Gravity.RIGHT|Gravity.BOTTOM);
+        floatingFrame.addView(resizeHandle,resizeLp);
+        resizeHandle.setOnTouchListener(new View.OnTouchListener(){
+            float startX,startY;
+            int startW,startH;
+            public boolean onTouch(View v,MotionEvent e){
+                if(e.getAction()==MotionEvent.ACTION_DOWN){
+                    startX=e.getRawX(); startY=e.getRawY();
+                    startW=floatingParams.width; startH=floatingParams.height;
+                    return true;
+                }
+                if(e.getAction()==MotionEvent.ACTION_MOVE){
+                    int maxW=getResources().getDisplayMetrics().widthPixels-dp(20);
+                    int maxH=getResources().getDisplayMetrics().heightPixels-dp(70);
+                    floatingParams.width=Math.max(dp(230),Math.min(maxW,
+                        startW+(int)(e.getRawX()-startX)));
+                    floatingParams.height=Math.max(dp(350),Math.min(maxH,
+                        startH+(int)(e.getRawY()-startY)));
+                    try{
+                        windowManager.updateViewLayout(floatingView,floatingParams);
+                        floatingView.requestLayout();
+                    }catch(Exception ignored){}
+                    return true;
+                }
+                return e.getAction()==MotionEvent.ACTION_UP || e.getAction()==MotionEvent.ACTION_CANCEL;
+            }
+        });
+        floatingView=floatingFrame;
+        floatingFrame.requestFocus();
+        try{
+            windowManager.addView(floatingView,floatingParams);
+            floatingShown=true;
+            new Handler(Looper.getMainLooper()).postDelayed(()->{
+                if(floatingShown && !restoreRequested)
+                    moveTaskToBack(true);
+            },250);
+        }catch(Exception ex){
+            restoreViewsToMainRoot();
+            floatingView=null;
+            floatingContent=null;
+        }
+    }
+    void restoreViewsToMainRoot(){
+        if(pages!=null && pages.getParent() instanceof ViewGroup)
+            ((ViewGroup)pages.getParent()).removeView(pages);
+        if(bar!=null && bar.getParent() instanceof ViewGroup)
+            ((ViewGroup)bar.getParent()).removeView(bar);
+        if(mainRoot!=null){
+            if(pages!=null && pages.getParent()==null)
+                mainRoot.addView(pages,originalPagesLp!=null?new LinearLayout.LayoutParams(originalPagesLp):new LinearLayout.LayoutParams(-1,0,1));
+            if(bar!=null && bar.getParent()==null)
+                mainRoot.addView(bar,originalBarLp!=null?new LinearLayout.LayoutParams(originalBarLp):new LinearLayout.LayoutParams(-1,dp(76)));
+        }
+        if(floatingContent!=null && floatingContent.getParent() instanceof ViewGroup)
+            ((ViewGroup)floatingContent.getParent()).removeView(floatingContent);
+        floatingContent=null;
+    }
+    void closeFloatingCalculator(){
+        if(floatingShown && windowManager!=null && floatingView!=null){
+            try{windowManager.removeViewImmediate(floatingView);}catch(Exception ignored){}
+        }
+        floatingShown=false;
+        floatingView=null;
+        restoreViewsToMainRoot();
+    }
+    void closeFloatingAndExit(){
+        if(!floatingShown)return;
+        closeFloatingCalculator();
+        if(Build.VERSION.SDK_INT>=21)finishAndRemoveTask();
+        else finish();
+    }
+    void restoreFullScreen(){
+        if(!floatingShown)return;
+        restoreRequested=true;
+        try{
+            Intent intent=new Intent(getApplicationContext(),MainActivity.class);
+            intent.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK |
+                Intent.FLAG_ACTIVITY_CLEAR_TOP |
+                Intent.FLAG_ACTIVITY_SINGLE_TOP |
+                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            );
+            startActivity(intent);
+        }catch(Exception ex){
+            restoreRequested=false;
+        }
+    }
+    GradientDrawable makeRound(int color,int radius){
+        GradientDrawable d=new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        return d;
+    }
+    class MinimizeView extends View{
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        MinimizeView(){
+            super(MainActivity.this);
+        }
+        protected void onDraw(Canvas c){
+            float x=getWidth()/2f;
+            float y=getHeight()/2f;
+            float w=dp(19),h=dp(15);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(dp(1.8f));
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setColor(DARK);
+            c.drawRoundRect(
+                new RectF(x-w/2,y-h/2,x+w/2,y+h/2),
+                dp(3),dp(3),p
+            );
+            c.drawLine(x+dp(1),y-dp(1),x+dp(7),y-dp(7),p);
+            c.drawLine(x+dp(3),y-dp(7),x+dp(7),y-dp(7),p);
+            c.drawLine(x+dp(7),y-dp(7),x+dp(7),y-dp(3),p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(ORANGE);
+            c.drawCircle(x+dp(10),y+dp(9),dp(2),p);
+        }
+    }
+    class Signature extends View{
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Signature(){
+            super(MainActivity.this);
+        }
+        protected void onDraw(Canvas c){
+            p.setTypeface(Typeface.create("sans-serif-medium",1));
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setTextSize(dp(18));
+            p.setShader(new LinearGradient(
+                0,0,getWidth(),getHeight(),
+                DEEP,Color.rgb(255,190,45),
+                Shader.TileMode.CLAMP
+            ));
+            Paint.FontMetrics f=p.getFontMetrics();
+            c.drawText(
+                "MOJTABA",
+                getWidth()/2f,
+                getHeight()/2f-(f.ascent+f.descent)/2,
+                p
+            );
+        }
+    }
+    class IconView extends View{
+        boolean gear;
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        IconView(boolean g){
+            super(MainActivity.this);
+            gear=g;
+        }
+        protected void onDraw(Canvas c){
+            float x=getWidth()/2f;
+            float y=getHeight()/2f;
+            float r=dp(13);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(dp(2));
+            p.setColor(DARK);
+            if(gear){
+                Path a=new Path();
+                for(int i=0;i<48;i++){
+                    double t=Math.PI*2*i/48;
+                    float rr=i%6<3?r:r-dp(3);
+                    float xx=x+(float)Math.cos(t)*rr;
+                    float yy=y+(float)Math.sin(t)*rr;
+                    if(i==0)a.moveTo(xx,yy);
+                    else a.lineTo(xx,yy);
+                }
+                a.close();
+                c.drawPath(a,p);
+                c.drawCircle(x,y,dp(4),p);
+            }else{
+                c.drawArc(
+                    new RectF(x-r,y-r,x+r,y+r),
+                    205,270,false,p
+                );
+                c.drawLine(
+                    x-r-dp(3),y-r,
+                    x-r,y-r+dp(6),p
+                );
+            }
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(ORANGE);
+            c.drawCircle(x+r,y+r,dp(2.5f),p);
+        }
+    }
+    String[][] standardKeys={
+        {"AC","⌫","%","÷"},
+        {"7","8","9","×"},
+        {"4","5","6","−"},
+        {"1","2","3","+"},
+        {"0",".","="}
+    };
+    String[][] engineeringKeys={
+        {"sin","cos","tan","√"},
+        {"ln","log","x²","π"},
+        {"AC","⌫","%","÷"},
+        {"7","8","9","×"},
+        {"4","5","6","−"},
+        {"1","2","3","+"},
+        {"0",".","="}
+    };
+    String[][] keys=standardKeys;
+    class Keypad extends View{
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint glowPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        String down="";
+        float touchX=0f, touchY=0f;
+        String activeKey="";
+        boolean touching=false;
+        Keypad(){
+            super(MainActivity.this);
+            setLayerType(LAYER_TYPE_SOFTWARE,null);
+        }
+        void beginTouchGlow(String key,float x,float y){
+            down=key;
+            activeKey=key;
+            touchX=x;
+            touchY=y;
+            touching=true;
+            invalidate();
+        }
+        void moveTouchGlow(float x,float y){
+            if(!touching)
+                return;
+            touchX=x;
+            touchY=y;
+            activeKey=down;
+            invalidate();
+        }
+        void endTouchGlow(){
+            touching=false;
+            down="";
+            activeKey="";
+            invalidate();
+        }
+        String nearestKey(float x,float y){
+            String exact=hit(x,y);
+            if(!exact.isEmpty())
+                return exact;
+            float best=Float.MAX_VALUE;
+            String nearest="";
+            for(int r=0;r<keys.length;r++){
+                for(int j=0;j<keys[r].length;j++){
+                    RectF a=rect(r,j);
+                    float cx=Math.max(a.left,Math.min(x,a.right));
+                    float cy=Math.max(a.top,Math.min(y,a.bottom));
+                    float dx=x-cx;
+                    float dy=y-cy;
+                    float distance=dx*dx+dy*dy;
+                    if(distance<best){
+                        best=distance;
+                        nearest=keys[r][j];
+                    }
+                }
+            }
+            if(x<dp(5)||x>getWidth()-dp(5)||
+               y<dp(2)||y>getHeight()-dp(2))
+                return "";
+            return nearest;
+        }
+        void drawTouchGlow(Canvas c,RectF keyRect,String key){
+            if(!touching||down.isEmpty()||!down.equals(key))return;
+            boolean equals=key.equals("=");
+            int center=equals?Color.argb(112,255,255,255):Color.argb(118,255,145,65);
+            int middle=equals?Color.argb(58,255,255,255):Color.argb(58,255,160,85);
+            int edge=Color.argb(0,255,145,65);
+            float radius=Math.max(keyRect.width(),keyRect.height())*1.08f;
+            float gx=Math.max(keyRect.left,Math.min(touchX,keyRect.right));
+            float gy=Math.max(keyRect.top,Math.min(touchY,keyRect.bottom));
+            c.save();
+            Path clip=new Path();
+            clip.addRoundRect(keyRect,keyRect.height()/2f,keyRect.height()/2f,Path.Direction.CW);
+            c.clipPath(clip);
+            glowPaint.reset();
+            glowPaint.setAntiAlias(true);
+            glowPaint.setDither(true);
+            glowPaint.setShader(new RadialGradient(gx,gy,radius,
+                new int[]{center,middle,edge},new float[]{0f,.52f,1f},Shader.TileMode.CLAMP));
+            c.drawCircle(gx,gy,radius,glowPaint);
+            glowPaint.setShader(null);
+            c.restore();
+        }
+        void drawFingerGlow(Canvas c,RectF board){
+            if(!touching||down.isEmpty())
+                return;
+            boolean equals=down.equals("=");
+            int center=equals
+                ? Color.argb(72,255,255,255)
+                : Color.argb(72,255,132,45);
+            int mid=equals
+                ? Color.argb(29,255,255,255)
+                : Color.argb(29,255,155,75);
+            int edge=Color.argb(0,255,135,45);
+            c.save();
+            Path clip=new Path();
+            clip.addRoundRect(board,dp(24),dp(24),Path.Direction.CW);
+            c.clipPath(clip);
+            glowPaint.reset();
+            glowPaint.setAntiAlias(true);
+            glowPaint.setDither(true);
+            glowPaint.setShader(new RadialGradient(
+                touchX,touchY,dp(106),
+                new int[]{center,mid,edge},
+                new float[]{0f,.48f,1f},Shader.TileMode.CLAMP));
+            c.drawCircle(touchX,touchY,dp(106),glowPaint);
+            glowPaint.setShader(null);
+            c.restore();
+        }
+        float weight(String s){
+            return s.equals("0")?1.55f:
+                s.equals("=")?1.4f:1;
+        }
+        RectF rect(int r,int j){
+            float total=0;
+            for(String s:keys[r])
+                total+=weight(s);
+            float x=dp(12);
+            for(int i=0;i<j;i++)
+                x+=(getWidth()-dp(24))*weight(keys[r][i])/total;
+            float w=(getWidth()-dp(24))*weight(keys[r][j])/total;
+            float rh=(getHeight()-dp(24))/(float)keys.length;
+            float d=Math.max(1,Math.min(w,rh)-dp(10));
+            float cy=dp(6)+r*rh+rh/2;
+            if(keys[r][j].equals("0")||keys[r][j].equals("="))
+                return new RectF(
+                    x+dp(5),cy-d/2,
+                    x+w-dp(5),cy+d/2
+                );
+            return new RectF(
+                x+w/2-d/2,cy-d/2,
+                x+w/2+d/2,cy+d/2
+            );
+        }
+        String hit(float x,float y){
+            for(int r=0;r<keys.length;r++)
+                for(int j=0;j<keys[r].length;j++)
+                    if(rect(r,j).contains(x,y))
+                        return keys[r][j];
+            return "";
+        }
+        boolean oper(String s){
+            return "+−×÷".contains(s);
+        }
+
+
+
+        protected void onDraw(Canvas c){
+
+            RectF board=new RectF(
+                dp(5),dp(2),
+                getWidth()-dp(5),
+                getHeight()-dp(2)
+            );
+
+            p.setColor(boardColor);
+            p.setShadowLayer(
+                dp(8),0,dp(3),
+                Color.argb(65,105,90,75)
+            );
+
+            c.drawRoundRect(board,dp(24),dp(24),p);
+
+            p.clearShadowLayer();
+
+            p.setShader(new LinearGradient(
+                0,0,0,getHeight(),
+                boardTop,
+                boardBottom,
+                Shader.TileMode.CLAMP
+            ));
+
+            c.drawRoundRect(board,dp(24),dp(24),p);
+
+            // نور ابتدا روی زمینه رسم می‌شود؛ سپس سطح دکمه‌ها روی آن قرار می‌گیرد.
+            // به این ترتیب نور فقط از فاصله‌های بین دکمه‌ها دیده می‌شود.
+            drawFingerGlow(c,board);
+
+            for(int pass=0;pass<5;pass++){
+
+                for(int r=0;r<keys.length;r++){
+
+                    for(int j=0;j<keys[r].length;j++){
+
+                        String s=keys[r][j];
+                        RectF a=rect(r,j);
+
+                        p.reset();
+                        p.setAntiAlias(true);
+                        p.setStyle(Paint.Style.FILL);
+
+                        if(pass==0){
+
+                            p.setColor(BUTTON);
+                            p.setShadowLayer(
+                                dp(12),dp(3),dp(5),
+                                themeId==1?Color.argb(95,65,135,190):
+                                themeId==2?Color.argb(85,40,145,175):
+                                themeId==3?Color.argb(85,75,125,55):
+                                themeId==4?Color.argb(125,110,145,185):
+                                Color.argb(135,100,110,135)
+                            );
+
+                        }else if(pass==1){
+
+                            p.setColor(BUTTON);
+                            p.setShadowLayer(
+                                dp(7),-dp(2),-dp(2),Color.WHITE
+                            );
+
+                        }else if(pass==2){
+
+                            boolean glassOrangeKey=themeId==4 &&
+                                (s.equals(".")||s.equals("÷")||s.equals("×")||
+                                 s.equals("−")||s.equals("+"));
+                            if(s.equals("=")||glassOrangeKey)
+                                p.setShader(new LinearGradient(
+                                    a.left,a.top,a.right,a.bottom,
+                                    ORANGE,LIGHT,
+                                    Shader.TileMode.CLAMP
+                                ));
+                            else if(themeId==1){
+                                // Clear glossy iOS glass: bright upper reflection
+                                // with a translucent cool-blue lower edge.
+                                p.setShader(new LinearGradient(
+                                    0,a.top,0,a.bottom,
+                                    new int[]{
+                                        Color.argb(220,255,255,255),
+                                        Color.argb(150,230,244,255),
+                                        Color.argb(112,155,190,222)
+                                    },
+                                    new float[]{0f,.42f,1f},
+                                    Shader.TileMode.CLAMP
+                                ));
+                            }else
+                                p.setColor(BUTTON);
+
+                        }else if(pass==3){
+
+                            p.setStyle(Paint.Style.STROKE);
+                            p.setStrokeWidth(dp(1));
+                            p.setColor(keyStroke);
+
+                        }else{
+
+                            drawTouchGlow(c,a,s);
+                            p.setShader(null);
+                            p.clearShadowLayer();
+                            p.setTextAlign(Paint.Align.CENTER);
+                            p.setTypeface(
+                                Typeface.create("sans-serif-medium",0)
+                            );
+
+                            float size=a.height()*.40f;
+
+                            if(s.matches("[0-9]"))
+                                size=a.height()*.70f;
+
+                            if(s.equals("."))
+                                size=a.height()*.90f;
+
+                            if(s.equals("="))
+                                size=a.height()*.58f;
+
+                            if(s.equals("sin")||s.equals("cos")||s.equals("tan")||
+                               s.equals("ln")||s.equals("log")||s.equals("x²")||
+                               s.equals("π")||s.equals("√"))
+                                size=a.height()*.34f;
+
+                            if(oper(s))
+                                size=a.height()*.73f;
+
+                            p.setTextSize(size);
+
+                            if(s.equals("="))
+                                p.setColor(BUTTON);
+                            else if(oper(s))
+                                p.setShader(new LinearGradient(
+                                    a.left,a.top,a.right,a.bottom,
+                                    DEEP,LIGHT,
+                                    Shader.TileMode.CLAMP
+                                ));
+                            else
+                                p.setColor(DARK);
+
+                            Paint.FontMetrics f=p.getFontMetrics();
+
+                            c.drawText(
+                                s,a.centerX(),
+                                a.centerY()-(f.ascent+f.descent)/2,
+                                p
+                            );
+
+                            continue;
+                        }
+
+                        c.drawRoundRect(
+                            a,a.height()/2,a.height()/2,p
+                        );
+                    }
+                }
+            }
+        }
+        public boolean onTouchEvent(MotionEvent e){
+            int action=e.getActionMasked();
+            float x=e.getX();
+            float y=e.getY();
+            if(action==MotionEvent.ACTION_DOWN){
+                String key=hit(x,y);
+                if(!key.isEmpty())
+                    beginTouchGlow(key,x,y);
+                return true;
+            }
+            if(action==MotionEvent.ACTION_MOVE){
+                if(touching)
+                    moveTouchGlow(x,y);
+                return true;
+            }
+            if(action==MotionEvent.ACTION_UP){
+                if(touching&&!down.isEmpty())
+                    press(down);
+                endTouchGlow();
+                return true;
+            }
+            if(action==MotionEvent.ACTION_CANCEL){
+                endTouchGlow();
+                return true;
+            }
+            return true;
+        }
+    }
+    void update(){
+        String text=expression+input;
+        if(text.isEmpty())
+            text="0";
+        display.animate().cancel();
+        display.setText(text);
+        display.setTextSize(text.length()>24?30:42);
+        display.setAlpha(.72f);
+        display.setTranslationY(dp(3));
+        display.animate().alpha(1f).translationY(0f)
+            .setDuration(145)
+            .setInterpolator(new DecelerateInterpolator(1.5f))
+            .start();
+        scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    }
+    double calc(double a,double b,String o){
+        if(o.equals("+"))return a+b;
+        if(o.equals("−"))return a-b;
+        if(o.equals("×"))return a*b;
+        if(o.equals("÷"))return b==0?Double.NaN:a/b;
+        return b;
+    }
+    String fmt(double n){
+        if(Double.isNaN(n)||Double.isInfinite(n))
+            return "خطا";
+        return BigDecimal.valueOf(n)
+            .stripTrailingZeros()
+            .toPlainString();
+    }
+    void press(String k){
+        try{
+            if(k.equals("AC")){
+                input="0";
+                expression="";
+                op="";
+                first=0;
+                newInput=false;
+                finished=false;
+            }else if(k.equals("π")){
+                input=fmt(Math.PI);
+                expression="π = ";
+                op="";
+                first=0;
+                newInput=true;
+                finished=true;
+            }else if(k.equals("sin")||k.equals("cos")||k.equals("tan")||
+                     k.equals("√")||k.equals("ln")||k.equals("log")||
+                     k.equals("x²")){
+                if(input.equals("خطا"))return;
+                double value=Double.parseDouble(input);
+                double result=value;
+                if(k.equals("sin")) result=Math.sin(Math.toRadians(value));
+                else if(k.equals("cos")) result=Math.cos(Math.toRadians(value));
+                else if(k.equals("tan")) result=Math.tan(Math.toRadians(value));
+                else if(k.equals("√")) result=value<0?Double.NaN:Math.sqrt(value);
+                else if(k.equals("ln")) result=value<=0?Double.NaN:Math.log(value);
+                else if(k.equals("log")) result=value<=0?Double.NaN:Math.log10(value);
+                else if(k.equals("x²")) result=value*value;
+                if(Double.isNaN(result)||Double.isInfinite(result)){
+                    input="خطا";
+                    expression="";
+                    op="";
+                    first=0;
+                    newInput=false;
+                    finished=true;
+                }else{
+                    expression=k+"("+input+") = ";
+                    input=fmt(result);
+                    op="";
+                    first=0;
+                    newInput=true;
+                    finished=true;
+                }
+            }else if(k.equals("⌫")){
+                if(finished||input.equals("خطا")){
+                    input="0";
+                    expression="";
+                    op="";
+                    first=0;
+                    newInput=false;
+                    finished=false;
+                }else if(newInput){
+                    input=fmt(first);
+                    expression="";
+                    op="";
+                    newInput=false;
+                }else{
+                    if(input.length()>1)
+                        input=input.substring(0,input.length()-1);
+                    else
+                        input="0";
+                }
+            }else if(k.matches("[0-9]")||k.equals(".")){
+                if(finished||input.equals("خطا")){
+                    expression="";
+                    op="";
+                    input="0";
+                    newInput=false;
+                    finished=false;
+                }
+                if(newInput){
+                    input=k.equals(".")?"0.":k;
+                    newInput=false;
+                }else if(input.equals("0")){
+                    input=k.equals(".")?"0.":k;
+                }else if(k.equals(".")&&!input.contains(".")){
+                    input+=".";
+                }else if(!k.equals(".")){
+                    input+=k;
+                }
+            }else if(k.equals("%")){
+                if(!input.isEmpty()&&!newInput){
+                    input=fmt(Double.parseDouble(input)/100);
+                }
+            }else if(k.equals("=")){
+                if(!op.isEmpty()&&!newInput&&!input.isEmpty()){
+                    String full=expression+input;
+                    input=fmt(
+                        calc(first,Double.parseDouble(input),op)
+                    );
+                    history.add(full+" = "+input);
+                    expression=full+" = ";
+                    op="";
+                    newInput=true;
+                    finished=true;
+                }
+            }else{
+                if(finished){
+                    expression="";
+                    op="";
+                    finished=false;
+                    newInput=false;
+                }
+                if(newInput&&!op.isEmpty()){
+                    if(expression.length()>=3)
+                        expression=expression.substring(
+                            0,expression.length()-3
+                        );
+                    expression+=k+" ";
+                }else{
+                    if(input.isEmpty())
+                        return;
+                    double n=Double.parseDouble(input);
+                    first=op.isEmpty()?n:calc(first,n,op);
+                    if(Double.isNaN(first)||Double.isInfinite(first)){
+                        input="خطا";
+                        expression="";
+                        op="";
+                        newInput=false;
+                        update();
+                        return;
+                    }
+                    expression+=input+" "+k+" ";
+                }
+                op=k;
+                input="";
+                newInput=true;
+            }
+        }catch(Exception ignored){}
+        update();
+    }
+    static class UnitDef {
+        String name,group;
+        double factor,offset;
+        UnitDef(String name,String group,double factor){this(name,group,factor,0);}
+        UnitDef(String name,String group,double factor,double offset){
+            this.name=name;this.group=group;this.factor=factor;this.offset=offset;
+        }
+        double toBase(double value){return value*factor+offset;}
+        double fromBase(double value){return (value-offset)/factor;}
+    }
+    String formatConversion(double value){
+        if(Double.isNaN(value)||Double.isInfinite(value))return "—";
+        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+    }
+    LinearLayout createConverterPanel(){
+        UnitDef[] units={
+            new UnitDef("سانتی‌متر","طول",0.01),
+            new UnitDef("متر","طول",1),
+            new UnitDef("مایل","طول",1609.344),
+            new UnitDef("فوت","طول",0.3048),
+            new UnitDef("کیلومتر","طول",1000),
+            new UnitDef("میلی‌متر","طول",0.001),
+            new UnitDef("اینچ","طول",0.0254),
+            new UnitDef("کیلوگرم","وزن",1),
+            new UnitDef("گرم","وزن",0.001),
+            new UnitDef("پوند","وزن",0.45359237),
+            new UnitDef("تن","وزن",1000),
+            new UnitDef("سانتی‌گراد","دما",1),
+            new UnitDef("فارنهایت","دما",5d/9d,-32d*5d/9d),
+            new UnitDef("کلوین","دما",1,-273.15),
+            new UnitDef("لیتر","حجم",1),
+            new UnitDef("میلی‌لیتر","حجم",0.001),
+            new UnitDef("گالن آمریکا","حجم",3.785411784),
+            new UnitDef("کیلومتر بر ساعت","سرعت",1),
+            new UnitDef("مایل بر ساعت","سرعت",1.609344),
+            new UnitDef("متر بر ثانیه","سرعت",3.6),
+            new UnitDef("متر مربع","مساحت",1),
+            new UnitDef("کیلومتر مربع","مساحت",1000000),
+            new UnitDef("فوت مربع","مساحت",0.09290304),
+            new UnitDef("ساعت","زمان",3600),
+            new UnitDef("دقیقه","زمان",60),
+            new UnitDef("ثانیه","زمان",1),
+            new UnitDef("روز","زمان",86400)
+        };
+        LinearLayout outer=new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setPadding(dp(9),dp(5),dp(9),dp(5));
+        GradientDrawable outerBg=new GradientDrawable();
+        outerBg.setColors(new int[]{boardTop,boardBottom});
+        outerBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+        outerBg.setCornerRadius(dp(14));
+        outerBg.setStroke(dp(1),darkMode?Color.rgb(72,80,96):Color.rgb(231,220,205));
+        outer.setBackground(outerBg);
+        TextView heading=new TextView(this);
+        heading.setText("مبدل واحدها  •  هر ردیف را تغییر بده");
+        heading.setTextColor(DEEP);
+        heading.setTextSize(12);
+        heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        heading.setGravity(Gravity.CENTER);
+        heading.setPadding(0,dp(2),0,dp(5));
+        outer.addView(heading,new LinearLayout.LayoutParams(-1,-2));
+        ScrollView sc=new ScrollView(this);
+        sc.setFillViewport(false);
+        sc.setVerticalScrollBarEnabled(true);
+        LinearLayout rows=new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        final EditText[] fields=new EditText[units.length];
+        final boolean[] syncing={false};
+        for(int i=0;i<units.length;i++){
+            final int index=i;
+            LinearLayout row=new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(5),0,dp(5),0);
+            TextView name=new TextView(this);
+            name.setText(units[i].name);
+            name.setTextColor(DARK);
+            name.setTextSize(13);
+            name.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            name.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
+            row.addView(name,new LinearLayout.LayoutParams(0,dp(34),1));
+            EditText field=new EditText(this);
+            fields[i]=field;
+            field.setSingleLine(true);
+            field.setTextSize(14);
+            field.setTextColor(DARK);
+            field.setHint("—");
+            field.setHintTextColor(darkMode?Color.LTGRAY:Color.GRAY);
+            field.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
+            field.setSingleLine(true);
+            field.setHorizontallyScrolling(true);
+            field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|
+                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL|
+                android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+            field.setSelectAllOnFocus(true);
+            field.setPadding(dp(8),0,dp(8),0);
+            GradientDrawable fieldBg=new GradientDrawable();
+            fieldBg.setColor(BUTTON);
+            fieldBg.setCornerRadius(dp(7));
+            fieldBg.setStroke(dp(1),keyStroke);
+            field.setBackground(fieldBg);
+            row.addView(field,new LinearLayout.LayoutParams(dp(142),dp(32)));
+            rows.addView(row,new LinearLayout.LayoutParams(-1,dp(35)));
+            View divider=new View(this);
+            divider.setBackgroundColor(keyStroke);
+            LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,dp(1));
+            dl.leftMargin=dp(4);dl.rightMargin=dp(4);
+            rows.addView(divider,dl);
+            field.addTextChangedListener(new android.text.TextWatcher(){
+                public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+                public void onTextChanged(CharSequence s,int start,int before,int count){
+                    if(syncing[0])return;
+                    String raw=s.toString().trim().replace(',','.');
+                    if(raw.isEmpty()||raw.equals("-")||raw.equals(".")||raw.equals("-.")){
+                        syncing[0]=true;
+                        for(int j=0;j<units.length;j++)if(j!=index)fields[j].setText("");
+                        syncing[0]=false;
+                        return;
+                    }
+                    try{
+                        double value=Double.parseDouble(raw);
+                        double base=units[index].toBase(value);
+                        syncing[0]=true;
+                        for(int j=0;j<units.length;j++){
+                            if(j==index||!units[j].group.equals(units[index].group))continue;
+                            String converted=formatConversion(units[j].fromBase(base));
+                            if(!fields[j].getText().toString().equals(converted))fields[j].setText(converted);
+                        }
+                        syncing[0]=false;
+                    }catch(Exception ex){syncing[0]=false;}
+                }
+                public void afterTextChanged(android.text.Editable e){}
+            });
+        }
+        sc.addView(rows,new ScrollView.LayoutParams(-1,-2));
+        outer.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+        return outer;
+    }
+    void toggleConverterMode(){
+        if(keypadView==null||converterPanel==null)return;
+        View outgoing=converterMode?converterPanel:keypadView;
+        View incoming=converterMode?keypadView:converterPanel;
+        outgoing.animate().cancel();
+        incoming.animate().cancel();
+        outgoing.setCameraDistance(dp(4200));
+        outgoing.animate().rotationY(86f).alpha(.35f)
+            .setDuration(175).setInterpolator(new AccelerateInterpolator())
+            .withEndAction(()->{
+                outgoing.setVisibility(View.GONE);
+                incoming.setVisibility(View.VISIBLE);
+                incoming.setRotationY(-86f);
+                incoming.setAlpha(.35f);
+                incoming.animate().rotationY(0f).alpha(1f).setDuration(245)
+                    .setInterpolator(new DecelerateInterpolator(1.5f)).start();
+                converterMode=!converterMode;
+                if(convertToggle!=null)convertToggle.setText(converterMode?"Calculator":"Convert");
+                if(pendingEngineeringToggle && !converterMode){
+                    pendingEngineeringToggle=false;
+                    performEngineeringFlip();
+                }
+            }).start();
+    }
+    void styleDialog(AlertDialog d){
+        GradientDrawable bg=new GradientDrawable();
+        bg.setColor(BG);
+        bg.setCornerRadius(dp(24));
+        if(d.getWindow()!=null)d.getWindow().setBackgroundDrawable(bg);
+        TextView title=d.findViewById(getResources().getIdentifier(
+            "alertTitle","id","android"));
+        if(title!=null)title.setTextColor(DARK);
+        if(d.getButton(AlertDialog.BUTTON_NEGATIVE)!=null)
+            d.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(DEEP);
+        if(d.getButton(AlertDialog.BUTTON_POSITIVE)!=null)
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(DEEP);
+        ListView list=d.getListView();
+        if(list!=null){
+            list.setBackgroundColor(BUTTON);
+            list.setDivider(new ColorDrawable(darkMode?
+                Color.rgb(58,64,76):Color.rgb(239,230,215)));
+            list.setDividerHeight(dp(1));
+            for(int i=0;i<list.getChildCount();i++){
+                View v=list.getChildAt(i);
+                if(v instanceof TextView)((TextView)v).setTextColor(DARK);
+            }
+        }
+    }
+    void showHistory(){
+        String[] a=history.toArray(new String[0]);
+        AlertDialog d=new AlertDialog.Builder(this)
+            .setTitle("تاریخچه")
+            .setItems(a,(dialog,i)->{
+                input=a[i].substring(
+                    a[i].lastIndexOf(" = ")+3
+                );
+                expression="";
+                op="";
+                newInput=true;
+                finished=true;
+                update();
+            })
+            .setNegativeButton("بستن",null)
+            .create();
+        d.setOnShowListener(x->styleDialog(d));
+        d.show();
+    }
+    void showSettings(){
+        String[] items={
+            darkMode?"حالت شب: روشن ✓":"حالت شب: خاموش",
+            "پاک کردن تاریخچه",
+            "درباره برنامه"
+        };
+        android.widget.ArrayAdapter<String> adapter=
+            new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,items){
+                @Override
+                public View getView(int position,View convertView,android.view.ViewGroup parent){
+                    TextView tv=(TextView)super.getView(position,convertView,parent);
+                    tv.setTextColor(DARK);
+                    tv.setTextSize(16);
+                    tv.setPadding(dp(20),dp(12),dp(20),dp(12));
+                    tv.setBackgroundColor(BUTTON);
+                    return tv;
+                }
+            };
+        AlertDialog d=new AlertDialog.Builder(this)
+            .setTitle("تنظیمات")
+            .setAdapter(adapter,(dialog,i)->{
+                if(i==0){
+                    getSharedPreferences("calculator_settings",MODE_PRIVATE)
+                        .edit().putBoolean("dark_mode",!darkMode).apply();
+                    if(floatingShown){
+                        pendingThemeRecreate=true;
+                        restoreFullScreen();
+                    }else{
+                        recreate();
+                    }
+                }else if(i==1){
+                    history.clear();
+                    Toast.makeText(this,"تاریخچه پاک شد",Toast.LENGTH_SHORT).show();
+                }else{
+                    AlertDialog a=new AlertDialog.Builder(this)
+                        .setTitle("ماشین حساب")
+                        .setMessage("نسخه ۱")
+                        .setPositiveButton("بستن",null)
+                        .create();
+                    a.setOnShowListener(x->styleDialog(a));
+                    a.show();
+                }
+            })
+            .setNegativeButton("بستن",null)
+            .create();
+        d.setOnShowListener(x->styleDialog(d));
+        if(floatingShown && Build.VERSION.SDK_INT>=26 && d.getWindow()!=null){
+            d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+        }
+        d.show();
+    }
+    void showThemePicker(){
+        String[] themes={"کلاسیک کرم","شیشه‌ای iOS","آب و اقیانوس","چمن و طبیعت","شیشه‌ای مشکی با نارنجی","Light Minimal"};
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("انتخاب تم ماشین‌حساب")
+            .setSingleChoiceItems(themes,themeId,(dialog,which)->{
+                getSharedPreferences("calculator_settings",MODE_PRIVATE).edit().putInt("calculator_theme",which).apply();
+                dialog.dismiss();
+                if(floatingShown){pendingThemeRecreate=true;restoreFullScreen();}
+                else recreate();
+            }).setNegativeButton("بستن",null).create();
+        d.setOnShowListener(x->styleDialog(d));
+        if(floatingShown&&Build.VERSION.SDK_INT>=26&&d.getWindow()!=null)d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+        d.show();
+    }
+    void openDrawPlan(){
+        if(planPage==null)return;
+        calculator.setVisibility(View.GONE);
+        ink.setVisibility(View.GONE);
+        planPage.setVisibility(View.VISIBLE);
+        if(bar!=null){bar.setVisibility(View.VISIBLE);bar.animateToIndex(2);}
+        planPage.setAlpha(0f);
+        planPage.setTranslationY(dp(12));
+        planPage.animate().alpha(1f).translationY(0).setDuration(220).start();
+    }
+    void closeDrawPlan(){
+        if(planPage!=null)planPage.setVisibility(View.GONE);
+        if(ai){ink.setVisibility(View.VISIBLE);calculator.setVisibility(View.GONE);}
+        else{calculator.setVisibility(View.VISIBLE);ink.setVisibility(View.GONE);}
+        if(bar!=null){bar.setVisibility(View.VISIBLE);bar.animateTo(ai);}
+    }
+    void planTopAction(int index){
+        if(index==0){closeDrawPlan();return;}
+        if(index==2){closeDrawPlan();if(!converterMode)toggleConverterMode();return;}
+        if(index==3){closeDrawPlan();showSettings();}
+    }
+    void switchPage(boolean next){
+        boolean wasInPlan = planPage!=null && planPage.getVisibility()==View.VISIBLE;
+        if(wasInPlan){planPage.setVisibility(View.GONE);}
+        if(ai==next && !wasInPlan)return;
+        ai=next;
+        getSharedPreferences("calculator_settings",MODE_PRIVATE).edit().putBoolean("last_ai_page",ai).apply();
+        View from=next?calculator:ink;
+        View to=next?ink:calculator;
+        float sign=next?1f:-1f;
+        to.setVisibility(View.VISIBLE);
+        to.setPivotX(next?0:pages.getWidth());
+        to.setPivotY(pages.getHeight()/2f);
+        to.setRotationY(-sign*90);
+        from.animate().cancel();
+        to.animate().cancel();
+        from.setPivotX(next?pages.getWidth():0);
+        from.setPivotY(pages.getHeight()/2f);
+        from.animate()
+            .rotationY(sign*90)
+            .setDuration(220)
+            .setInterpolator(new AccelerateInterpolator())
+            .withEndAction(()->{
+                from.setVisibility(View.GONE);
+                to.animate()
+                    .rotationY(0)
+                    .setDuration(240)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+            }).start();
+        bar.animateTo(next);
+    }
+    class RestoreWindowIcon extends View{
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        RestoreWindowIcon(){super(MainActivity.this);}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            float cx=getWidth()/2f, cy=getHeight()/2f;
+            float rw=dp(17), rh=dp(16);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1.8f));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setColor(DARK);
+            canvas.drawRoundRect(new RectF(cx-rw/2+dp(3),cy-rh/2-dp(3),
+                cx+rw/2+dp(3),cy+rh/2-dp(3)),dp(2),dp(2),paint);
+            canvas.drawRoundRect(new RectF(cx-rw/2-dp(3),cy-rh/2+dp(3),
+                cx+rw/2-dp(3),cy+rh/2+dp(3)),dp(2),dp(2),paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
+    }
+    class ResizeHandle extends View{
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        ResizeHandle(){super(MainActivity.this);setBackgroundColor(Color.TRANSPARENT);}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            paint.setColor(darkMode?Color.rgb(220,225,235):Color.rgb(105,95,82));
+            paint.setStrokeWidth(dp(2));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            float right=getWidth()-dp(9), bottom=getHeight()-dp(9);
+            for(int i=0;i<3;i++){
+                float off=dp(i*5);
+                canvas.drawLine(right-off,bottom,right,bottom-off,paint);
+            }
+        }
+    }
+    class DrawPlanPage extends LinearLayout{
+        final int TOOL_LINE=0, TOOL_RECT=1, TOOL_CIRCLE=2, TOOL_ARC=3, TOOL_TEXT=4;
+        int selectedTool=TOOL_LINE;
+        boolean gridOn=true,snapOn=true,is3D=false;
+        boolean wallMode=false,measureMode=false;
+        String unit="m";
+        EditText lengthField,angleField;
+        PlanCanvas canvas;
+        TextView gridButton,snapButton,viewButton;
+        TextView lengthLabel;
+        DrawPlanPage(){
+            super(MainActivity.this);
+            setOrientation(VERTICAL);
+            setPadding(dp(3),dp(2),dp(3),dp(14));
+            setBackgroundColor(BG);
+            build();
+        }
+        GradientDrawable rounded(int color,int stroke){
+            GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(22));
+            d.setStroke(dp(1),stroke);return d;
+        }
+        TextView label(String text,int size,boolean bold){
+            TextView t=new TextView(MainActivity.this);t.setText(text);t.setTextColor(DARK);t.setTextSize(size);
+            if(bold)t.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+            t.setGravity(Gravity.CENTER);return t;
+        }
+        TextView pill(String text,int size){
+            TextView t=label(text,size,true);t.setBackground(rounded(BUTTON,keyStroke));
+            t.setElevation(dp(2));return t;
+        }
+        void build(){
+            LinearLayout header=new LinearLayout(MainActivity.this);header.setGravity(Gravity.CENTER_VERTICAL);
+            TextView back=pill("‹",27);header.addView(back,new LayoutParams(dp(48),dp(48)));
+            back.setOnClickListener(v->closeDrawPlan());
+            TextView title=label("♛  Premium Calculator",18,true);
+            header.addView(title,new LayoutParams(0,dp(48),1));
+            TextView settings=pill("⚙",24);header.addView(settings,new LayoutParams(dp(48),dp(48)));
+            settings.setOnClickListener(v->showSettings());
+            addView(header,new LayoutParams(-1,dp(54)));
+
+            LinearLayout tabs=new LinearLayout(MainActivity.this);tabs.setGravity(Gravity.CENTER);tabs.setOrientation(HORIZONTAL);
+            String[] tabNames={"▦\nCalculator","⌁\nDraw & Plan","⇄\nConverter","▦\nMore"};
+            for(int i=0;i<4;i++){
+                final int index=i;TextView tab=pill(tabNames[i],12);
+                LinearLayout.LayoutParams lp=new LayoutParams(0,dp(64),1);lp.setMargins(dp(3),dp(3),dp(3),dp(5));
+                if(i==1){tab.setBackground(rounded(Color.argb(220,255,165,55),Color.argb(180,255,210,145)));tab.setTextColor(Color.BLACK);tab.setElevation(dp(7));}
+                tabs.addView(tab,lp);tab.setOnClickListener(v->planTopAction(index));
+            }
+            addView(tabs,new LayoutParams(-1,dp(72)));
+
+            canvas=new PlanCanvas();
+            LayoutParams canvasLp=new LayoutParams(-1,0,1);canvasLp.setMargins(dp(2),dp(1),dp(2),dp(5));
+            addView(canvas,canvasLp);
+
+            LinearLayout tools=new LinearLayout(MainActivity.this);tools.setGravity(Gravity.CENTER);tools.setOrientation(HORIZONTAL);
+            String[] toolNames={"／\nLine","□\nRectangle","◯\nCircle","⌒\nArc","T\nText","▤\nClear"};
+            for(int i=0;i<toolNames.length;i++){
+                final int idx=i;TextView b=pill(toolNames[i],13);
+                LayoutParams lp=new LayoutParams(0,dp(72),1);lp.setMargins(dp(2),dp(3),dp(2),dp(3));tools.addView(b,lp);
+                if(i==selectedTool)b.setBackground(rounded(Color.rgb(255,170,65),Color.rgb(255,205,135)));
+                b.setOnClickListener(v->{
+                    if(idx==5){canvas.clearAll();return;}
+                    selectedTool=idx;refreshToolButtons(tools,toolNames);
+                });
+            }
+            addView(tools,new LayoutParams(-1,dp(80)));
+            // Undo / Redo / Wall / Measure row - bottom center
+            LinearLayout extra=new LinearLayout(MainActivity.this);extra.setGravity(Gravity.CENTER);extra.setOrientation(HORIZONTAL);
+            TextView undoBtn=pill("↩\nUndo",12);TextView redoBtn=pill("↪\nRedo",12);
+            TextView wallBtn=pill("═\nWall",12);TextView measureBtn=pill("📏\nMeasure",12);
+            undoBtn.setOnClickListener(v->canvas.undo());redoBtn.setOnClickListener(v->canvas.redo());
+            wallBtn.setOnClickListener(v->{wallMode=!wallMode;measureMode=false;wallBtn.setBackground(rounded(wallMode?Color.rgb(255,170,65):BUTTON,wallMode?Color.rgb(255,205,135):keyStroke));measureBtn.setBackground(rounded(BUTTON,keyStroke));Toast.makeText(MainActivity.this,wallMode?"Wall mode ON: Line draws double wall":"Wall mode OFF",Toast.LENGTH_SHORT).show();});
+            measureBtn.setOnClickListener(v->{measureMode=!measureMode;wallMode=false;measureBtn.setBackground(rounded(measureMode?Color.rgb(255,170,65):BUTTON,measureMode?Color.rgb(255,205,135):keyStroke));wallBtn.setBackground(rounded(BUTTON,keyStroke));Toast.makeText(MainActivity.this,measureMode?"Measure: draw a line on a wall":"Measure OFF",Toast.LENGTH_SHORT).show();});
+            for(TextView b:new TextView[]{undoBtn,redoBtn,wallBtn,measureBtn}){LayoutParams lp=new LayoutParams(0,dp(56),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));extra.addView(b,lp);}
+            addView(extra,new LayoutParams(-1,dp(62)));
+
+            LinearLayout controls=new LinearLayout(MainActivity.this);controls.setGravity(Gravity.CENTER_VERTICAL);controls.setPadding(dp(7),dp(5),dp(7),dp(5));
+            controls.setBackground(rounded(Color.argb(105,255,255,255),keyStroke));
+            LinearLayout lenGroup=new LinearLayout(MainActivity.this);lenGroup.setOrientation(VERTICAL);
+            lengthLabel=label("Length ("+unit+")",12,true);
+            lenGroup.addView(lengthLabel);
+            lengthField=new EditText(MainActivity.this);lengthField.setSingleLine(true);lengthField.setText("3.50");lengthField.setTextSize(15);lengthField.setInputType( android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);lengthField.setTextColor(DARK);lengthField.setPadding(dp(10),0,dp(5),0);lengthField.setBackground(rounded(BUTTON,keyStroke));
+            lenGroup.addView(lengthField,new LayoutParams(-1,dp(43)));
+            controls.addView(lenGroup,new LayoutParams(0,dp(70),1));
+            LinearLayout angleGroup=new LinearLayout(MainActivity.this);angleGroup.setOrientation(VERTICAL);angleGroup.setPadding(dp(5),0,dp(5),0);
+            angleGroup.addView(label("Angle (°)",12,true));
+            angleField=new EditText(MainActivity.this);angleField.setSingleLine(true);angleField.setText("0");angleField.setTextSize(15);angleField.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_SIGNED|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);angleField.setTextColor(DARK);angleField.setPadding(dp(10),0,dp(5),0);angleField.setBackground(rounded(BUTTON,keyStroke));
+            angleGroup.addView(angleField,new LayoutParams(-1,dp(43)));
+            controls.addView(angleGroup,new LayoutParams(0,dp(70),1));
+            TextView draw=pill("✎  Draw",16);draw.setTextColor(Color.BLACK);draw.setBackground(rounded(Color.rgb(255,155,35),Color.rgb(255,205,125)));
+            controls.addView(draw,new LayoutParams(dp(112),dp(58)));draw.setOnClickListener(v->drawMeasuredLine());
+            addView(controls,new LayoutParams(-1,dp(82)));
+
+            LinearLayout bottom=new LinearLayout(MainActivity.this);bottom.setGravity(Gravity.CENTER);bottom.setOrientation(HORIZONTAL);
+            String[] names={"Layers","Grid","Snap","Units","2D/3D"};String[] icons={"▱","▦","⌖","⌁","◇"};
+            for(int i=0;i<5;i++){
+                final int index=i;TextView b=pill(icons[i]+"\n"+names[i],12);
+                LayoutParams lp=new LayoutParams(0,dp(66),1);lp.setMargins(dp(3),dp(6),dp(3),dp(2));bottom.addView(b,lp);
+                if(i==1)gridButton=b;if(i==2)snapButton=b;if(i==4)viewButton=b;
+                b.setOnClickListener(v->{
+                    if(index==0)showLayers();
+                    else if(index==1){gridOn=!gridOn;canvas.invalidate();gridButton.setText((gridOn?"▦":"▧")+"\nGrid");}
+                    else if(index==2){snapOn=!snapOn;snapButton.setText((snapOn?"⌖":"·")+"\nSnap");}
+                    else if(index==3)chooseUnits();
+                    else{is3D=!is3D;viewButton.setText((is3D?"⬡":"◇")+"\n"+(is3D?"3D":"2D"));canvas.invalidate();}
+                });
+            }
+            LayoutParams bottomLp=new LayoutParams(-1,dp(66));bottomLp.setMargins(0,0,0,dp(8));addView(bottom,bottomLp);
+        }
+        void refreshToolButtons(LinearLayout row,String[] names){
+            for(int i=0;i<row.getChildCount();i++){
+                TextView b=(TextView)row.getChildAt(i);
+                b.setBackground(rounded(i==selectedTool?Color.rgb(255,170,65):BUTTON,i==selectedTool?Color.rgb(255,205,135):keyStroke));
+            }
+        }
+        void drawMeasuredLine(){
+            try{
+                double length=Double.parseDouble(lengthField.getText().toString());
+                double angle=Math.toRadians(Double.parseDouble(angleField.getText().toString()));
+                if(length<=0||length>100000)throw new Exception();
+                double meters=unit.equals("cm")?length/100.0:(unit.equals("mm")?length/1000.0:(unit.equals("ft")?length*0.3048:length));
+                if(canvas.selected!=null){canvas.resizeSelected((float)meters,(float)angle);Toast.makeText(MainActivity.this,"Shape updated",Toast.LENGTH_SHORT).show();}
+                else canvas.addMeasuredLine((float)meters,(float)angle);
+            }catch(Exception e){Toast.makeText(MainActivity.this,"Enter a valid length and angle",Toast.LENGTH_SHORT).show();}
+        }
+        void showSelectedSize(PlanCanvas.Shape sh){
+            if(sh==null||lengthField==null)return;
+            double meters=Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/dp(35);
+            double shown=unit.equals("cm")?meters*100:(unit.equals("mm")?meters*1000:(unit.equals("ft")?meters/0.3048:meters));
+            lengthField.setText(String.format(java.util.Locale.US,"%.2f",shown));
+            double ang=Math.toDegrees(Math.atan2(-(sh.y2-sh.y1),sh.x2-sh.x1));
+            if(ang<0)ang+=360;angleField.setText(String.format(java.util.Locale.US,"%.0f",ang));
+        }
+        void showLayers(){
+            String[] opts={"Layer 1  ✓","Add new layer","Clear current layer"};
+            new AlertDialog.Builder(MainActivity.this).setTitle("Layers").setItems(opts,(d,w)->{
+                if(w==1)Toast.makeText(MainActivity.this,"Layer added",Toast.LENGTH_SHORT).show();
+                if(w==2)canvas.clearAll();
+            }).setNegativeButton("Close",null).show();
+        }
+        void chooseUnits(){
+            String[] opts={"Meters (m)","Centimeters (cm)","Millimeters (mm)","Feet (ft)"};
+            new AlertDialog.Builder(MainActivity.this).setTitle("Units").setSingleChoiceItems(opts,0,(d,w)->{
+                unit=new String[]{"m","cm","mm","ft"}[w];d.dismiss();
+                if(lengthLabel!=null)lengthLabel.setText("Length ("+unit+")");
+            }).setNegativeButton("Close",null).show();
+        }
+        class PlanCanvas extends View{
+            class Shape{int type;float x1,y1,x2,y2;String text;boolean wall=false;boolean measure=false;}
+            ArrayList<Shape> shapes=new ArrayList<>();Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+            ArrayList<ArrayList<Shape>> undoStack=new ArrayList<>(),redoStack=new ArrayList<>();
+            float sx,sy;boolean drawing=false;
+            float lastX,lastY;boolean hasLast=false;
+            Shape selected=null;boolean moving=false;float moveDX,moveDY;boolean moved=false;
+            float downX,downY;
+            PlanCanvas(){super(MainActivity.this);setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{boardTop,boardBottom}));setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+            ArrayList<Shape> copyShapes(){ArrayList<Shape> c=new ArrayList<>();for(Shape s:shapes){Shape n=new Shape();n.type=s.type;n.x1=s.x1;n.y1=s.y1;n.x2=s.x2;n.y2=s.y2;n.text=s.text;n.wall=s.wall;n.measure=s.measure;c.add(n);}return c;}
+            void pushUndo(){undoStack.add(copyShapes());if(undoStack.size()>50)undoStack.remove(0);redoStack.clear();}
+            void undo(){if(undoStack.isEmpty())return;redoStack.add(copyShapes());shapes=undoStack.remove(undoStack.size()-1);selected=null;updateLast();invalidate();}
+            void redo(){if(redoStack.isEmpty())return;undoStack.add(copyShapes());shapes=redoStack.remove(redoStack.size()-1);selected=null;updateLast();invalidate();}
+            void updateLast(){if(shapes.isEmpty()){hasLast=false;return;}Shape s=shapes.get(shapes.size()-1);lastX=s.x2;lastY=s.y2;hasLast=true;}
+            void clearAll(){pushUndo();shapes.clear();selected=null;hasLast=false;invalidate();}
+            void addMeasuredLine(float meters,float radians){
+                pushUndo();
+                float px=dp(meters*35);
+                float cx,cy;
+                if(!hasLast){cx=getWidth()/2f;cy=getHeight()/2f;}
+                else{cx=lastX;cy=lastY;}
+                Shape sh=new Shape();sh.type=TOOL_LINE;sh.wall=wallMode;sh.measure=measureMode;sh.x1=cx;sh.y1=cy;sh.x2=cx+(float)Math.cos(radians)*px;sh.y2=cy-(float)Math.sin(radians)*px;shapes.add(sh);
+                selected=sh;lastX=sh.x2;lastY=sh.y2;hasLast=true;invalidate();
+            }
+            void resizeSelected(float meters,float radians){
+                if(selected==null)return;pushUndo();
+                float px=dp(meters*35);
+                selected.x2=selected.x1+(float)Math.cos(radians)*px;selected.y2=selected.y1-(float)Math.sin(radians)*px;
+                if(selected.type==TOOL_RECT||selected.type==TOOL_CIRCLE||selected.type==TOOL_ARC){selected.x2=selected.x1+px;selected.y2=selected.y1+px;}
+                lastX=selected.x2;lastY=selected.y2;hasLast=true;invalidate();
+            }
+            float snap(float v){float step=dp(24);return snapOn?Math.round(v/step)*step:v;}
+            float[] snapToEndpoint(float x,float y){
+                float best=dp(20);float bx=x,by=y;
+                for(Shape s:shapes){
+                    float[][] pts={{s.x1,s.y1},{s.x2,s.y2}};
+                    for(float[] pt:pts){float d=(float)Math.hypot(x-pt[0],y-pt[1]);if(d<best){best=d;bx=pt[0];by=pt[1];}}
+                }
+                return new float[]{bx,by};
+            }
+            Shape hitShape(float x,float y){
+                for(int i=shapes.size()-1;i>=0;i--){Shape s=shapes.get(i);
+                    if(s.type==TOOL_LINE||s.measure){if(distToLine(x,y,s)<dp(16))return s;}
+                    else if(s.type==TOOL_RECT){if(x>=Math.min(s.x1,s.x2)-dp(10)&&x<=Math.max(s.x1,s.x2)+dp(10)&&y>=Math.min(s.y1,s.y2)-dp(10)&&y<=Math.max(s.y1,s.y2)+dp(10))return s;}
+                    else if(s.type==TOOL_CIRCLE||s.type==TOOL_ARC){float cx=(s.x1+s.x2)/2,cy=(s.y1+s.y2)/2;float r=(float)Math.hypot(s.x2-s.x1,s.y2-s.y1)/2;if(Math.abs(Math.hypot(x-cx,y-cy)-r)<dp(16))return s;}
+                    else if(s.type==TOOL_TEXT){if(Math.abs(x-s.x1)<dp(40)&&Math.abs(y-s.y1)<dp(20))return s;}
+                }
+                return null;
+            }
+            float distToLine(float x,float y,Shape s){float dx=s.x2-s.x1,dy=s.y2-s.y1;float len2=dx*dx+dy*dy;if(len2==0)return (float)Math.hypot(x-s.x1,y-s.y1);float tt=((x-s.x1)*dx+(y-s.y1)*dy)/len2;tt=Math.max(0,Math.min(1,tt));return (float)Math.hypot(x-(s.x1+tt*dx),y-(s.y1+tt*dy));}
+            String fmtLen(Shape s){double m=Math.hypot(s.x2-s.x1,s.y2-s.y1)/dp(35);double v=unit.equals("cm")?m*100:(unit.equals("mm")?m*1000:(unit.equals("ft")?m/0.3048:m));return String.format(java.util.Locale.US,"%.2f %s",v,unit);}
+            @Override protected void onDraw(Canvas c){
+                super.onDraw(c);c.drawColor(boardColor);
+                if(gridOn){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(0.6f));paint.setColor(themeId==4?Color.argb(55,190,210,235):Color.argb(90,185,170,150));float step=dp(24);for(float x=0;x<getWidth();x+=step)c.drawLine(x,0,x,getHeight(),paint);for(float y=0;y<getHeight();y+=step)c.drawLine(0,y,getWidth(),y,paint);}
+                paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
+                if(is3D){
+                    paint.setColor(themeId==4?Color.argb(115,185,205,230):Color.argb(150,110,105,98));
+                    c.save();c.translate(dp(9),-dp(9));for(Shape sh:shapes)drawShape(c,sh);c.restore();
+                }
+                for(Shape sh:shapes){
+                    paint.setColor(sh.measure?Color.rgb(0,130,200):(sh==selected?Color.rgb(255,120,0):DARK));
+                    paint.setStrokeWidth(sh==selected?dp(3):dp(2));
+                    drawShape(c,sh);
+                    // Always show length on lines / measure
+                    if(sh.type==TOOL_LINE||sh.measure){
+                        paint.setStyle(Paint.Style.FILL);paint.setTextSize(dp(13));paint.setColor(Color.rgb(90,60,0));
+                        float mx=(sh.x1+sh.x2)/2,my=(sh.y1+sh.y2)/2;
+                        c.drawText(fmtLen(sh),mx+dp(4),my-dp(6),paint);paint.setStyle(Paint.Style.STROKE);
+                    }
+                }
+                // Selection handles
+                if(selected!=null){
+                    paint.setStyle(Paint.Style.FILL);paint.setColor(Color.rgb(255,120,0));
+                    c.drawCircle(selected.x1,selected.y1,dp(6),paint);c.drawCircle(selected.x2,selected.y2,dp(6),paint);
+                    paint.setStyle(Paint.Style.STROKE);paint.setColor(Color.WHITE);paint.setStrokeWidth(dp(1.5f));
+                    c.drawCircle(selected.x1,selected.y1,dp(6),paint);c.drawCircle(selected.x2,selected.y2,dp(6),paint);
+                    paint.setStyle(Paint.Style.STROKE);
+                }
+                paint.setStyle(Paint.Style.FILL);
+            }
+            void drawShape(Canvas c,Shape sh){
+                float l=Math.min(sh.x1,sh.x2),r=Math.max(sh.x1,sh.x2),t2=Math.min(sh.y1,sh.y2),b=Math.max(sh.y1,sh.y2);
+                if(sh.type==TOOL_LINE||sh.measure){
+                    c.drawLine(sh.x1,sh.y1,sh.x2,sh.y2,paint);
+                    if(sh.wall){
+                        float dx=sh.x2-sh.x1,dy=sh.y2-sh.y1;float len=(float)Math.hypot(dx,dy);if(len>1){float nx=-dy/len*dp(7),ny=dx/len*dp(7);c.drawLine(sh.x1+nx,sh.y1+ny,sh.x2+nx,sh.y2+ny,paint);c.drawLine(sh.x1-nx,sh.y1-ny,sh.x2-nx,sh.y2-ny,paint);}
+                    }
+                }
+                else if(sh.type==TOOL_RECT)c.drawRect(l,t2,r,b,paint);
+                else if(sh.type==TOOL_CIRCLE)c.drawCircle((sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2,Math.max(dp(2),(float)Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/2),paint);
+                else if(sh.type==TOOL_ARC)c.drawArc(new RectF(l,t2,r,b),190,160,false,paint);
+                else if(sh.type==TOOL_TEXT){paint.setStyle(Paint.Style.FILL);paint.setTextSize(dp(16));c.drawText(sh.text==null?"Text":sh.text,sh.x1,sh.y1,paint);paint.setStyle(Paint.Style.STROKE);}
+            }
+            @Override public boolean onTouchEvent(android.view.MotionEvent e){
+                float rawX=e.getX(),rawY=e.getY();
+                float x=snap(rawX),y=snap(rawY);
+                float[] ep=snapToEndpoint(x,y);x=ep[0];y=ep[1];
+                if(e.getAction()==MotionEvent.ACTION_DOWN){
+                    downX=x;downY=y;sx=x;sy=y;drawing=true;moved=false;
+                    Shape hit=hitShape(x,y);
+                    if(hit!=null){pushUndo();selected=hit;moving=true;moveDX=x;moveDY=y;showSelectedSize(selected);invalidate();return true;}
+                    moving=false;return true;
+                }
+                if(e.getAction()==MotionEvent.ACTION_MOVE&&drawing){
+                    if(moving&&selected!=null){float dx=x-moveDX,dy=y-moveDY;selected.x1+=dx;selected.y1+=dy;selected.x2+=dx;selected.y2+=dy;moveDX=x;moveDY=y;moved=true;invalidate();return true;}
+                    return true;
+                }
+                if(e.getAction()==MotionEvent.ACTION_UP&&drawing){
+                    if(moving&&selected!=null){
+                        if(moved){showSelectedSize(selected);}
+                        moving=false;drawing=false;invalidate();return true;
+                    }
+                    // Tap = select / set start point
+                    if(Math.hypot(x-sx,y-sy)<dp(10)){
+                        Shape hit=hitShape(x,y);
+                        if(hit!=null){selected=hit;showSelectedSize(selected);}
+                        else{selected=null;lastX=x;lastY=y;hasLast=true;}
+                        drawing=false;invalidate();return true;
+                    }
+                    pushUndo();
+                    Shape sh=new Shape();sh.type=selectedTool;sh.wall=(selectedTool==TOOL_LINE&&wallMode);sh.measure=measureMode;sh.x1=sx;sh.y1=sy;sh.x2=x;sh.y2=y;
+                    if(selectedTool==TOOL_TEXT){EditText input=new EditText(MainActivity.this);input.setSingleLine(true);input.setHint("Text");new AlertDialog.Builder(MainActivity.this).setTitle("Add text").setView(input).setPositiveButton("Add",(d,w)->{sh.text=input.getText().toString();shapes.add(sh);selected=sh;invalidate();}).setNegativeButton("Cancel",null).show();}
+                    else{shapes.add(sh);selected=sh;showSelectedSize(sh);lastX=sh.x2;lastY=sh.y2;hasLast=true;}
+                    drawing=false;invalidate();return true;
+                }
+                if(e.getAction()==MotionEvent.ACTION_CANCEL){drawing=false;moving=false;return true;}return true;
+            }
+        }
+    }
+    class SwitchBar extends View{
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint glowPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        float pos=0;
+        float touchX=0,touchY=0;
+        int downSegment=-1;
+        boolean touching=false;
+        ValueAnimator anim;
+        SwitchBar(){super(MainActivity.this);setLayerType(LAYER_TYPE_SOFTWARE,null);}
+        void animateTo(boolean next){animateToIndex(next?1:0);}
+        void animateToIndex(int index){
+            if(anim!=null)anim.cancel();
+            anim=ValueAnimator.ofFloat(pos,index);
+            anim.setDuration(220);
+            anim.addUpdateListener(a->{pos=(float)a.getAnimatedValue();invalidate();});
+            anim.start();
+        }
+        protected void onDraw(Canvas c){
+            float w=getWidth(),h=getHeight(),third=w/4f;
+            p.setShader(null);p.clearShadowLayer();p.setStyle(Paint.Style.FILL);
+            p.setColor(themeId==4?Color.argb(210,18,23,32):
+                (themeId==1?Color.argb(205,115,143,170):
+                (themeId==2?Color.rgb(190,229,237):
+                (themeId==3?Color.rgb(204,227,188):
+                (darkMode?Color.rgb(8,8,10):Color.rgb(239,230,215))))));
+            c.drawRoundRect(new RectF(0,0,w,h),h/2,h/2,p);
+            if(themeId==4){
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));
+                p.setColor(Color.argb(150,210,225,245));
+                c.drawRoundRect(new RectF(dp(1),dp(1),w-dp(1),h-dp(1)),h/2,h/2,p);
+                p.setStyle(Paint.Style.FILL);
+            }
+            if(touching){
+                c.save();Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),h/2,h/2,Path.Direction.CW);c.clipPath(clip);
+                glowPaint.reset();glowPaint.setAntiAlias(true);
+                glowPaint.setShader(new RadialGradient(touchX,touchY,dp(88),new int[]{Color.argb(68,110,190,255),Color.argb(30,120,180,235),Color.argb(0,120,180,235)},new float[]{0f,.5f,1f},Shader.TileMode.CLAMP));
+                c.drawCircle(touchX,touchY,dp(88),glowPaint);glowPaint.setShader(null);c.restore();
+            }
+            float left=pos*third+dp(3);
+            if(themeId==4){
+                p.setShader(new LinearGradient(left,dp(4),left+third-dp(6),h-dp(4),
+                    Color.argb(105,235,245,255),Color.argb(35,125,145,170),Shader.TileMode.CLAMP));
+                c.drawRoundRect(new RectF(left,dp(4),left+third-dp(6),h-dp(4)),h/2,h/2,p);
+                p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));
+                p.setColor(Color.argb(170,225,235,250));
+                c.drawRoundRect(new RectF(left,dp(4),left+third-dp(6),h-dp(4)),h/2,h/2,p);
+                p.setStyle(Paint.Style.FILL);
+            }else{
+                int activeColor=themeId==1?Color.argb(175,220,240,255):
+                    (themeId==2?Color.rgb(224,247,250):
+                    (themeId==3?Color.rgb(232,247,220):
+                    (darkMode?Color.rgb(66,49,38):Color.rgb(255,225,190))));
+                p.setColor(activeColor);
+                c.drawRoundRect(new RectF(left,dp(4),left+third-dp(6),h-dp(4)),h/2,h/2,p);
+            }
+            String[] labels={"Calculator","AI","Draw & Plan","Theme"};
+            String[] icons={"▦","✦","⌁","◈"};
+            for(int i=0;i<4;i++){
+                boolean active=Math.abs(pos-i)<.48f;
+                int color=themeId==4?(active?Color.WHITE:Color.rgb(155,169,188)):(active?(darkMode?Color.WHITE:DARK):(darkMode?Color.rgb(145,153,166):Color.rgb(125,120,112)));
+                p.setShader(null);p.clearShadowLayer();p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(color);
+                p.setTextSize(dp(18));c.drawText(icons[i],third*(i+.5f),h*.40f,p);
+                p.setTextSize(dp(11));c.drawText(labels[i],third*(i+.5f),h*.79f,p);
+            }
+        }
+        public boolean onTouchEvent(MotionEvent e){
+            int action=e.getActionMasked();float x=e.getX(),y=e.getY();
+            if(action==MotionEvent.ACTION_DOWN){downSegment=Math.min(3,(int)(x/(getWidth()/4f)));touching=true;touchX=x;touchY=y;invalidate();return true;}
+            if(action==MotionEvent.ACTION_MOVE){if(touching){touchX=x;touchY=y;invalidate();}return true;}
+            if(action==MotionEvent.ACTION_UP){
+                if(touching&&downSegment>=0){
+                    if(downSegment==0){switchPage(false);}
+                    else if(downSegment==1){switchPage(true);}
+                    else if(downSegment==2){openDrawPlan();}
+                    else{animateToIndex(3);showThemePicker();}
+                }
+                touching=false;downSegment=-1;invalidate();return true;
+            }
+            if(action==MotionEvent.ACTION_CANCEL){touching=false;downSegment=-1;invalidate();return true;}
+            return true;
+        }
+    }
+    class MathParser{
+        String s;
+        int pos=0;
+        MathParser(String value){
+            s=value
+                .replace("×","*")
+                .replace("÷","/")
+                .replace("−","-")
+                .replace(" ","");
+        }
+        double parse(){
+            double v=expression();
+            if(pos<s.length())
+                throw new RuntimeException();
+            return v;
+        }
+        double expression(){
+            double v=term();
+            while(pos<s.length()){
+                char c=s.charAt(pos);
+                if(c!='+'&&c!='-')
+                    break;
+                pos++;
+                double b=term();
+                v=c=='+'?v+b:v-b;
+            }
+            return v;
+        }
+        double term(){
+            double v=factor();
+            while(pos<s.length()){
+                char c=s.charAt(pos);
+                if(c!='*'&&c!='/')
+                    break;
+                pos++;
+                double b=factor();
+                if(c=='/'&&b==0)
+                    throw new ArithmeticException();
+                v=c=='*'?v*b:v/b;
+            }
+            return v;
+        }
+        double factor(){
+            if(pos<s.length()&&s.charAt(pos)=='+'){
+                pos++;
+                return factor();
+            }
+            if(pos<s.length()&&s.charAt(pos)=='-'){
+                pos++;
+                return -factor();
+            }
+            if(pos<s.length()&&s.charAt(pos)=='('){
+                pos++;
+                double v=expression();
+                if(pos>=s.length()||s.charAt(pos)!=')')
+                    throw new RuntimeException();
+                pos++;
+                return v;
+            }
+            int start=pos;
+            boolean dot=false;
+            while(pos<s.length()){
+                char c=s.charAt(pos);
+                if(c>='0'&&c<='9'){
+                    pos++;
+                    continue;
+                }
+                if(c=='.'&&!dot){
+                    dot=true;
+                    pos++;
+                    continue;
+                }
+                break;
+            }
+            if(start==pos)
+                throw new RuntimeException();
+            return Double.parseDouble(s.substring(start,pos));
+        }
+    }
+    class InkPage extends LinearLayout{
+        ArrayList<Path> strokes=new ArrayList<>();
+        ArrayList<Boolean> erasers=new ArrayList<>();
+        ArrayList<Ink.Stroke> inkStrokes=new ArrayList<>();
+        ArrayList<Ink.Stroke> redoInk=new ArrayList<>();
+        ArrayList<Path> redoStrokes=new ArrayList<>();
+        ArrayList<Boolean> redoErasers=new ArrayList<>();
+        ArrayList<Integer> actions=new ArrayList<>();
+        ArrayList<ArrayList<Path>> savedPaths=new ArrayList<>();
+        ArrayList<ArrayList<Boolean>> savedErasers=new ArrayList<>();
+        ArrayList<ArrayList<Ink.Stroke>> savedInk=new ArrayList<>();
+        ArrayList<String> savedExpressions=new ArrayList<>();
+        ArrayList<String> savedAnswers=new ArrayList<>();
+        ArrayList<String> redoSavedExpressions=new ArrayList<>();
+        ArrayList<String> redoSavedAnswers=new ArrayList<>();
+        Path current;
+        Ink.Stroke.Builder currentInk;
+        ArrayList<Ink.Point> currentPoints;
+        boolean erase=false;
+        boolean modelReady=false;
+        boolean recognizing=false;
+        boolean pageFullShown=false;
+        boolean liveResultVisible=false;
+        String liveExpression="";
+        String liveAnswer="";
+        int recognitionGeneration=0;
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        View paper;
+        DigitalInkRecognitionModel model;
+        DigitalInkRecognizer recognizer;
+        Handler handler=new Handler(Looper.getMainLooper());
+        Runnable recognizeRunnable;
+        Runnable writeRunnable;
+        boolean animating=false;
+        float animationProgress=0;
+        float animationStartY=dp(100);
+        String animationExpression="";
+        String animationAnswer="";
+        ValueAnimator transferAnimator;
+        InkPage(){
+            super(MainActivity.this);
+            setOrientation(VERTICAL);
+            setBackgroundColor(BG);
+            initializeRecognition();
+            TextView title=new TextView(MainActivity.this);
+            title.setText("✦  AI");
+            title.setTextColor(DARK);
+            title.setTextSize(23);
+            title.setGravity(Gravity.CENTER);
+            addView(title,new LayoutParams(-1,dp(58)));
+            paper=new View(MainActivity.this){
+                protected void onDraw(Canvas c){
+                    c.drawColor(BG);
+                    p.setStyle(Paint.Style.STROKE);
+                    p.setStrokeWidth(dp(1));
+                    p.setColor(themeId==4?Color.argb(65,210,225,245):
+                        (themeId==1?Color.argb(110,105,145,180):Color.rgb(210,220,235)));
+                    for(int y=dp(35);y<getHeight();y+=dp(35))
+                        c.drawLine(0,y,getWidth(),y,p);
+                    int layer=c.saveLayer(
+                        0,0,getWidth(),getHeight(),null
+                    );
+                    c.save();
+                    if(animating){
+                        float move=animationProgress*
+                            Math.max(0,animationStartY-dp(28));
+                        c.translate(0,-move);
+                        p.setAlpha(
+                            (int)(255*(1-animationProgress))
+                        );
+                    }else{
+                        p.setAlpha(255);
+                    }
+                    for(int i=0;i<strokes.size();i++){
+                        p.setStrokeCap(Paint.Cap.ROUND);
+                        p.setStrokeWidth(
+                            dp(erasers.get(i)?24:2.5f)
+                        );
+                        p.setColor(DARK);
+                        p.setXfermode(
+                            erasers.get(i)?
+                            new PorterDuffXfermode(PorterDuff.Mode.CLEAR):
+                            null
+                        );
+                        c.drawPath(strokes.get(i),p);
+                    }
+                    if(current!=null){
+                        p.setStrokeCap(Paint.Cap.ROUND);
+                        p.setStrokeWidth(dp(erase?24:2.5f));
+                        p.setXfermode(
+                            erase?
+                            new PorterDuffXfermode(PorterDuff.Mode.CLEAR):
+                            null
+                        );
+                        c.drawPath(current,p);
+                    }
+                    p.setXfermode(null);
+                    p.setAlpha(255);
+                    c.restore();
+                    c.restoreToCount(layer);
+                    if(animating){
+                        drawTransferResult(c);
+                    }else{
+                        drawLiveResult(c);
+                    }
+                    drawSavedRows(c);
+                }
+                void drawLiveResult(Canvas c){
+                    if(!liveResultVisible||strokes.isEmpty())
+                        return;
+                    RectF bounds=new RectF();
+                    boolean found=false;
+                    for(int i=0;i<strokes.size();i++){
+                        if(erasers.get(i))
+                            continue;
+                        RectF r=new RectF();
+                        strokes.get(i).computeBounds(r,true);
+                        if(!found){
+                            bounds.set(r);
+                            found=true;
+                        }else{
+                            bounds.union(r);
+                        }
+                    }
+                    if(!found)
+                        return;
+                    p.setXfermode(null);
+                    p.setAlpha(255);
+                    p.setStyle(Paint.Style.FILL);
+                    p.setTypeface(
+                        Typeface.create("sans-serif-medium",1)
+                    );
+                    p.setTextAlign(Paint.Align.LEFT);
+                    p.setTextSize(dp(22));
+                    p.setColor(ORANGE);
+                    String result="= "+liveAnswer;
+                    float x=bounds.right+dp(12);
+                    float y=bounds.centerY();
+                    float textWidth=p.measureText(result);
+                    if(x+textWidth>getWidth()-dp(8)){
+                        x=Math.max(dp(10),bounds.left);
+                        y=bounds.bottom+dp(25);
+                    }
+                    if(y>getHeight()-dp(8))
+                        y=Math.max(dp(25),bounds.centerY());
+                    Paint.FontMetrics fm=p.getFontMetrics();
+                    y-=(fm.ascent+fm.descent)/2;
+                    c.drawText(result,x,y,p);
+                }
+                void drawTransferResult(Canvas c){
+                    if(!animating)
+                        return;
+                    p.setXfermode(null);
+                    p.setAlpha(255);
+                    p.setStyle(Paint.Style.FILL);
+                    p.setTypeface(
+                        Typeface.create("sans-serif-medium",1)
+                    );
+                    p.setTextAlign(Paint.Align.LEFT);
+                    p.setTextSize(dp(22));
+                    float progress=animationProgress;
+                    float startY=animationStartY;
+                    float endY=dp(28);
+                    float y=startY+(endY-startY)*progress;
+                    float x=dp(10);
+                    String answer=" = "+animationAnswer;
+                    float total=p.measureText(animationExpression)+
+                        p.measureText(answer);
+                    float available=getWidth()-dp(20);
+                    float scale=1f;
+                    if(total>available)
+                        scale=available/total;
+                    c.save();
+                    c.translate(x,y);
+                    c.scale(scale,1f);
+                    p.setColor(DARK);
+                    c.drawText(animationExpression,0,0,p);
+                    float answerX=p.measureText(animationExpression);
+                    p.setColor(ORANGE);
+                    c.drawText(answer,answerX,0,p);
+                    c.restore();
+                }
+                void drawSavedRows(Canvas c){
+                    if(savedExpressions.isEmpty())
+                        return;
+                    p.setXfermode(null);
+                    p.setAlpha(255);
+                    p.setStyle(Paint.Style.FILL);
+                    p.setTypeface(
+                        Typeface.create("sans-serif-medium",1)
+                    );
+                    p.setTextAlign(Paint.Align.LEFT);
+                    float available=getWidth()-dp(20);
+                    float textSize=dp(23);
+                    for(int i=0;i<savedExpressions.size();i++){
+                        String expression=savedExpressions.get(i);
+                        String answer="= "+savedAnswers.get(i);
+                        float baseline=dp(28)+i*dp(35);
+                        p.setTextSize(textSize);
+                        float total=p.measureText(expression)+
+                            dp(8)+p.measureText(answer);
+                        float scale=1f;
+                        if(total>available)
+                            scale=available/total;
+                        c.save();
+                        c.translate(dp(10),0);
+                        c.scale(scale,1f);
+                        p.setColor(DARK);
+                        c.drawText(expression,0,baseline,p);
+                        float x=p.measureText(expression)+dp(8);
+                        p.setColor(ORANGE);
+                        c.drawText(answer,x,baseline,p);
+                        c.restore();
+                    }
+                }
+                public boolean onTouchEvent(MotionEvent e){
+                    int a=e.getActionMasked();
+                    if(a==MotionEvent.ACTION_DOWN){
+                        if(animating)
+                            finishTransferAnimation();
+                        if(liveResultVisible)
+                            saveLiveResultImmediately();
+                        recognitionGeneration++;
+                        if(recognizeRunnable!=null)
+                            handler.removeCallbacks(recognizeRunnable);
+                        recognizing=false;
+                        current=new Path();
+                        current.moveTo(e.getX(),e.getY());
+                        currentPoints=new ArrayList<>();
+                        currentInk=Ink.Stroke.builder();
+                        addInkPoint(e);
+                    }
+                    else if(a==MotionEvent.ACTION_MOVE&&current!=null){
+                        for(int i=0;i<e.getHistorySize();i++){
+                            float x=e.getHistoricalX(i);
+                            float y=e.getHistoricalY(i);
+                            current.lineTo(x,y);
+                            addInkPoint(
+                                x,y,e.getHistoricalEventTime(i)
+                            );
+                        }
+                        current.lineTo(e.getX(),e.getY());
+                        addInkPoint(e);
+                    }
+                    else if(a==MotionEvent.ACTION_UP&&current!=null){
+                        current.lineTo(e.getX(),e.getY());
+                        addInkPoint(e);
+                        strokes.add(current);
+                        erasers.add(erase);
+                        if(!erase&&currentInk!=null){
+                            inkStrokes.add(currentInk.build());
+                        }else{
+                            inkStrokes.add(null);
+                        }
+                        actions.add(0);
+                        savedPaths.add(null);
+                        savedErasers.add(null);
+                        savedInk.add(null);
+                        redoStrokes.clear();
+                        redoErasers.clear();
+                        redoInk.clear();
+                        current=null;
+                        currentInk=null;
+                        if(!erase)
+                            scheduleRecognition();
+                    }
+                    else if(a==MotionEvent.ACTION_CANCEL){
+                        current=null;
+                        currentInk=null;
+                    }
+                    invalidate();
+                    return true;
+                }
+                void addInkPoint(MotionEvent e){
+                    addInkPoint(
+                        e.getX(),e.getY(),e.getEventTime()
+                    );
+                }
+                void addInkPoint(float x,float y,long time){
+                    if(currentInk!=null)
+                        currentInk.addPoint(
+                            Ink.Point.create(x,y,time)
+                        );
+                }
+            };
+            addView(paper,new LayoutParams(-1,0,1));
+            LinearLayout tools=new LinearLayout(MainActivity.this);
+            tools.setGravity(Gravity.CENTER);
+            tools.setBackgroundColor(BG);
+            ToolIcon eraser=new ToolIcon(true);
+            ToolIcon pencil=new ToolIcon(false);
+            eraser.setOnClickListener(v->{
+                if(animating)
+                    finishTransferAnimation();
+                if(liveResultVisible)
+                    saveLiveResultImmediately();
+                if(!strokes.isEmpty()){
+                    actions.add(1);
+                    savedPaths.add(new ArrayList<>(strokes));
+                    savedErasers.add(new ArrayList<>(erasers));
+                    savedInk.add(new ArrayList<>(inkStrokes));
+                    strokes.clear();
+                    erasers.clear();
+                    inkStrokes.clear();
+                    redoStrokes.clear();
+                    redoErasers.clear();
+                    redoInk.clear();
+                    recognitionGeneration++;
+                    recognizing=false;
+                    if(recognizeRunnable!=null)
+                        handler.removeCallbacks(recognizeRunnable);
+                    paper.invalidate();
+                }
+            });
+            pencil.setOnClickListener(v->{
+                erase=false;
+                eraser.invalidate();
+                pencil.invalidate();
+            });
+            tools.addView(eraser,new LayoutParams(dp(76),dp(64)));
+            tools.addView(pencil,new LayoutParams(dp(76),dp(64)));
+            TextView back=toolButton("↶");
+            TextView forward=toolButton("↷");
+            back.setOnClickListener(v->undo());
+            forward.setOnClickListener(v->redo());
+            tools.addView(back,new LayoutParams(dp(64),dp(56)));
+            tools.addView(forward,new LayoutParams(dp(64),dp(56)));
+            addView(tools,new LayoutParams(-1,dp(72)));
+        }
+        int getMaximumRows(){
+            if(paper.getHeight()<=0)
+                return 0;
+            return Math.max(
+                0,
+                (paper.getHeight()-dp(30))/dp(35)+1
+            );
+        }
+        void showPageFull(){
+            if(pageFullShown)
+                return;
+            pageFullShown=true;
+            Toast.makeText(
+                MainActivity.this,
+                "صفحه پر شده",
+                Toast.LENGTH_LONG
+            ).show();
+        }
+        void clearRedoCalculations(){
+            redoSavedExpressions.clear();
+            redoSavedAnswers.clear();
+        }
+        void addSavedCalculation(String expression,String answer){
+            if(savedExpressions.size()>=getMaximumRows()){
+                showPageFull();
+                return;
+            }
+            savedExpressions.add(expression);
+            savedAnswers.add(answer);
+            clearRedoCalculations();
+            paper.invalidate();
+        }
+        void saveLiveResultImmediately(){
+            if(!liveResultVisible)
+                return;
+            if(writeRunnable!=null)
+                handler.removeCallbacks(writeRunnable);
+            liveResultVisible=false;
+            addSavedCalculation(liveExpression,liveAnswer);
+            liveExpression="";
+            liveAnswer="";
+            clearHandwriting();
+            paper.invalidate();
+        }
+        void startTransferAnimation(){
+            if(!liveResultVisible)
+                return;
+            if(savedExpressions.size()>=getMaximumRows()){
+                liveResultVisible=false;
+                liveExpression="";
+                liveAnswer="";
+                showPageFull();
+                clearHandwriting();
+                return;
+            }
+            liveResultVisible=false;
+            animationExpression=liveExpression;
+            animationAnswer=liveAnswer;
+            liveExpression="";
+            liveAnswer="";
+            RectF bounds=new RectF();
+            boolean found=false;
+            for(int i=0;i<strokes.size();i++){
+                if(erasers.get(i))
+                    continue;
+                RectF r=new RectF();
+                strokes.get(i).computeBounds(r,true);
+                if(!found){
+                    bounds.set(r);
+                    found=true;
+                }else{
+                    bounds.union(r);
+                }
+            }
+            animationStartY=found?
+                bounds.centerY():dp(100);
+            animationProgress=0;
+            animating=true;
+            if(transferAnimator!=null)
+                transferAnimator.cancel();
+            transferAnimator=ValueAnimator.ofFloat(0f,1f);
+            transferAnimator.setDuration(650);
+            transferAnimator.setInterpolator(
+                new DecelerateInterpolator()
+            );
+            transferAnimator.addUpdateListener(a->{
+                animationProgress=(float)a.getAnimatedValue();
+                paper.invalidate();
+            });
+            transferAnimator.addListener(
+                new AnimatorListenerAdapter(){
+                    boolean cancelled=false;
+                    @Override
+                    public void onAnimationCancel(Animator a){
+                        cancelled=true;
+                    }
+                    @Override
+                    public void onAnimationEnd(Animator a){
+                        if(!cancelled&&animating)
+                            finishTransferAnimation();
+                    }
+                }
+            );
+            transferAnimator.start();
+            paper.invalidate();
+        }
+        void finishTransferAnimation(){
+            if(!animating)
+                return;
+            if(transferAnimator!=null){
+                transferAnimator.removeAllListeners();
+                transferAnimator.cancel();
+                transferAnimator=null;
+            }
+            animating=false;
+            animationProgress=0;
+            addSavedCalculation(
+                animationExpression,
+                animationAnswer
+            );
+            animationExpression="";
+            animationAnswer="";
+            clearHandwriting();
+            paper.invalidate();
+        }
+        void initializeRecognition(){
+            try{
+                DigitalInkRecognitionModelIdentifier id=
+                    DigitalInkRecognitionModelIdentifier
+                        .fromLanguageTag("en-US");
+                if(id==null){
+                    Toast.makeText(
+                        MainActivity.this,
+                        "مدل تشخیص زبان پیدا نشد",
+                        Toast.LENGTH_LONG
+                    ).show();
+                    return;
+                }
+                model=DigitalInkRecognitionModel.builder(id).build();
+                RemoteModelManager manager=
+                    RemoteModelManager.getInstance();
+                manager.isModelDownloaded(model)
+                    .addOnSuccessListener(downloaded->{
+                        if(downloaded){
+                            createRecognizer();
+                        }else{
+                            Toast.makeText(
+                                MainActivity.this,
+                                "در حال دانلود موتور تشخیص دست‌خط...",
+                                Toast.LENGTH_LONG
+                            ).show();
+                            DownloadConditions conditions=
+                                new DownloadConditions.Builder().build();
+                            manager.download(model,conditions)
+                                .addOnSuccessListener(v->{
+                                    createRecognizer();
+                                    Toast.makeText(
+                                        MainActivity.this,
+                                        "موتور تشخیص آماده است",
+                                        Toast.LENGTH_SHORT
+                                    ).show();
+                                })
+                                .addOnFailureListener(e->{
+                                    Toast.makeText(
+                                        MainActivity.this,
+                                        "دانلود مدل ناموفق بود؛ اینترنت را بررسی کن",
+                                        Toast.LENGTH_LONG
+                                    ).show();
+                                });
+                        }
+                    })
+                    .addOnFailureListener(e->{
+                        Toast.makeText(
+                            MainActivity.this,
+                            "بررسی مدل تشخیص ناموفق بود",
+                            Toast.LENGTH_LONG
+                        ).show();
+                    });
+            }catch(Exception e){
+                Toast.makeText(
+                    MainActivity.this,
+                    "خطا در آماده‌سازی تشخیص دست‌خط",
+                    Toast.LENGTH_LONG
+                ).show();
+            }
+        }
+        void createRecognizer(){
+            try{
+                recognizer=DigitalInkRecognition.getClient(
+                    DigitalInkRecognizerOptions.builder(model).build()
+                );
+                modelReady=true;
+            }catch(Exception e){
+                modelReady=false;
+            }
+        }
+        void scheduleRecognition(){
+            if(recognizeRunnable!=null)
+                handler.removeCallbacks(recognizeRunnable);
+            int generation=recognitionGeneration;
+            recognizeRunnable=()->{
+                if(generation==recognitionGeneration&&isEqualsAtEnd())
+                    recognizeExpression();
+            };
+            handler.postDelayed(recognizeRunnable,650);
+        }
+        boolean isEqualsAtEnd(){
+            if(strokes.size()<2||inkStrokes.size()<2)
+                return false;
+            int n=strokes.size();
+            if(erasers.get(n-1)||erasers.get(n-2))
+                return false;
+            RectF a=new RectF();
+            RectF b=new RectF();
+            strokes.get(n-2).computeBounds(a,true);
+            strokes.get(n-1).computeBounds(b,true);
+            float minLength=dp(12);
+            float maxHeight=dp(12);
+            float wa=a.width();
+            float wb=b.width();
+            float ha=a.height();
+            float hb=b.height();
+            if(wa<minLength||wb<minLength)
+                return false;
+            if(ha>maxHeight||hb>maxHeight)
+                return false;
+            float overlap=
+                Math.min(a.right,b.right)-
+                Math.max(a.left,b.left);
+            float shorter=Math.min(wa,wb);
+            if(overlap<shorter*.55f)
+                return false;
+            float distance=Math.abs(a.centerY()-b.centerY());
+            if(distance<dp(3)||distance>dp(35))
+                return false;
+            return true;
+        }
+        void recognizeExpression(){
+            if(!modelReady||recognizer==null){
+                Toast.makeText(
+                    MainActivity.this,
+                    "موتور تشخیص هنوز آماده نیست",
+                    Toast.LENGTH_SHORT
+                ).show();
+                return;
+            }
+            if(recognizing)
+                return;
+            recognizing=true;
+            int generation=recognitionGeneration;
+            Ink.Builder builder=Ink.builder();
+            for(int i=0;i<inkStrokes.size();i++){
+                Ink.Stroke stroke=inkStrokes.get(i);
+                if(stroke!=null&&!erasers.get(i))
+                    builder.addStroke(stroke);
+            }
+            Ink drawing=builder.build();
+            recognizer.recognize(drawing)
+                .addOnSuccessListener(result->{
+                    if(generation!=recognitionGeneration)
+                        return;
+                    recognizing=false;
+                    if(result.getCandidates().isEmpty()){
+                        Toast.makeText(
+                            MainActivity.this,
+                            "دست‌خط تشخیص داده نشد",
+                            Toast.LENGTH_SHORT
+                        ).show();
+                        return;
+                    }
+                    String selected=null;
+                    for(int i=0;i<result.getCandidates().size();i++){
+                        String candidateText=result.getCandidates().get(i).getText();
+                        if(candidateText!=null
+                            &&containsDivision(candidateText)
+                            &&isValidHandwritingExpression(candidateText)){
+                            selected=candidateText;
+                            break;
+                        }
+                    }
+                    if(selected==null){
+                        for(int i=0;i<result.getCandidates().size();i++){
+                            String candidateText=result.getCandidates().get(i).getText();
+                            if(candidateText!=null
+                                &&isValidHandwritingExpression(candidateText)){
+                                selected=candidateText;
+                                break;
+                            }
+                        }
+                    }
+                    if(selected==null){
+                        Toast.makeText(
+                            MainActivity.this,
+                            "علامت عملگر ریاضی تشخیص داده نشد؛ عبارت را واضح‌تر بنویس",
+                            Toast.LENGTH_SHORT
+                        ).show();
+                        return;
+                    }
+                    calculateHandwriting(selected);
+                })
+                .addOnFailureListener(e->{
+                    if(generation!=recognitionGeneration)
+                        return;
+                    recognizing=false;
+                    Toast.makeText(
+                        MainActivity.this,
+                        "تشخیص دست‌خط ناموفق بود",
+                        Toast.LENGTH_SHORT
+                    ).show();
+                });
+        }
+        boolean containsDivision(String text){
+            return text!=null && (
+                text.contains("÷") || text.contains("/") ||
+                text.contains("／") || text.contains("⁄") ||
+                text.contains("∕") || text.contains("➗")
+            );
+        }
+        String normalizeHandwriting(String text){
+            return text
+                .replace("×","*")
+                .replace("x","*")
+                .replace("X","*")
+                .replace("÷","/")
+                .replace("／","/")
+                .replace("⁄","/")
+                .replace("∕","/")
+                .replace("➗","/")
+                .replace("−","-")
+                .replace("–","-")
+                .replace("—","-")
+                .replace("＝","=")
+                .replace(" ","")
+                .replace("\n","");
+        }
+        boolean isValidHandwritingExpression(String text){
+            try{
+                String value=normalizeHandwriting(text);
+                int equal=value.indexOf('=');
+                if(equal>=0)
+                    value=value.substring(0,equal);
+                if(!value.matches(".*[+*/-].*"))
+                    return false;
+                if(!value.matches("[0-9.+*/()\\-]+"))
+                    return false;
+                double result=new MathParser(value).parse();
+                return !Double.isNaN(result)&&!Double.isInfinite(result);
+            }catch(Exception e){
+                return false;
+            }
+        }
+        boolean calculateHandwriting(String text){
+            try{
+                String value=normalizeHandwriting(text);
+                int equal=value.indexOf('=');
+                if(equal>=0)
+                    value=value.substring(0,equal);
+                if(!value.matches(".*[+*/-].*"))
+                    throw new RuntimeException("عملگر تشخیص داده نشد");
+                if(!value.matches("[0-9.+*/()\\-]+"))
+                    throw new RuntimeException("عبارت نامعتبر است");
+                double result=new MathParser(value).parse();
+                if(Double.isNaN(result)||Double.isInfinite(result))
+                    throw new ArithmeticException();
+                String answer=fmt(result);
+                String typed=value
+                    .replace("*"," × ")
+                    .replace("/"," ÷ ")
+                    .replace("+"," + ")
+                    .replace("-"," − ");
+                typed=typed.trim();
+                if(savedExpressions.size()>=getMaximumRows()){
+                    showPageFull();
+                    return false;
+                }
+                liveExpression=typed;
+                liveAnswer=answer;
+                liveResultVisible=true;
+                paper.invalidate();
+                if(writeRunnable!=null)
+                    handler.removeCallbacks(writeRunnable);
+                writeRunnable=()->startTransferAnimation();
+                handler.postDelayed(writeRunnable,5000);
+                return true;
+            }catch(Exception e){
+                return false;
+            }
+        }
+        void clearHandwriting(){
+            strokes.clear();
+            erasers.clear();
+            inkStrokes.clear();
+            actions.clear();
+            savedPaths.clear();
+            savedErasers.clear();
+            savedInk.clear();
+            redoStrokes.clear();
+            redoErasers.clear();
+            redoInk.clear();
+            current=null;
+            currentInk=null;
+            currentPoints=null;
+            recognizing=false;
+            if(recognizeRunnable!=null)
+                handler.removeCallbacks(recognizeRunnable);
+            paper.invalidate();
+        }
+        TextView toolButton(String text){
+            TextView t=new TextView(MainActivity.this);
+            t.setText(text);
+            t.setTextSize(27);
+            t.setTextColor(DARK);
+            t.setGravity(Gravity.CENTER);
+            GradientDrawable bg=new GradientDrawable();
+            bg.setColor(themeId==4?Color.argb(105,190,205,225):
+                (themeId==1?Color.argb(185,225,240,252):BUTTON));
+            bg.setCornerRadius(dp(16));
+            bg.setStroke(dp(1),themeId==4?Color.argb(175,225,235,250):keyStroke);
+            t.setBackground(bg);
+            return t;
+        }
+        void undo(){
+            if(animating){
+                if(transferAnimator!=null)
+                    transferAnimator.cancel();
+                animating=false;
+                liveExpression=animationExpression;
+                liveAnswer=animationAnswer;
+                liveResultVisible=true;
+                animationExpression="";
+                animationAnswer="";
+                if(writeRunnable!=null)
+                    handler.removeCallbacks(writeRunnable);
+                paper.invalidate();
+                return;
+            }
+            if(liveResultVisible){
+                if(writeRunnable!=null)
+                    handler.removeCallbacks(writeRunnable);
+                liveResultVisible=false;
+                liveExpression="";
+                liveAnswer="";
+                paper.invalidate();
+                return;
+            }
+            if(!savedExpressions.isEmpty()){
+                int i=savedExpressions.size()-1;
+                redoSavedExpressions.add(
+                    savedExpressions.remove(i)
+                );
+                redoSavedAnswers.add(
+                    savedAnswers.remove(i)
+                );
+                paper.invalidate();
+                return;
+            }
+            if(actions.isEmpty())
+                return;
+            int i=actions.size()-1;
+            int type=actions.remove(i);
+            ArrayList<Path> old=savedPaths.remove(i);
+            ArrayList<Boolean> oldE=savedErasers.remove(i);
+            ArrayList<Ink.Stroke> oldInk=savedInk.remove(i);
+            if(type==0){
+                int n=strokes.size()-1;
+                if(n>=0){
+                    redoStrokes.add(strokes.remove(n));
+                    redoErasers.add(erasers.remove(n));
+                    redoInk.add(inkStrokes.remove(n));
+                }
+            }else{
+                strokes=new ArrayList<>(old);
+                erasers=new ArrayList<>(oldE);
+                inkStrokes=new ArrayList<>(oldInk);
+            }
+            recognitionGeneration++;
+            recognizing=false;
+            if(recognizeRunnable!=null)
+                handler.removeCallbacks(recognizeRunnable);
+            paper.invalidate();
+        }
+        void redo(){
+            if(!redoSavedExpressions.isEmpty()){
+                if(savedExpressions.size()>=getMaximumRows()){
+                    showPageFull();
+                    return;
+                }
+                int i=redoSavedExpressions.size()-1;
+                savedExpressions.add(
+                    redoSavedExpressions.remove(i)
+                );
+                savedAnswers.add(
+                    redoSavedAnswers.remove(i)
+                );
+                paper.invalidate();
+                return;
+            }
+            if(redoStrokes.isEmpty())
+                return;
+            strokes.add(
+                redoStrokes.remove(redoStrokes.size()-1)
+            );
+            erasers.add(
+                redoErasers.remove(redoErasers.size()-1)
+            );
+            inkStrokes.add(
+                redoInk.remove(redoInk.size()-1)
+            );
+            actions.add(0);
+            savedPaths.add(null);
+            savedErasers.add(null);
+            savedInk.add(null);
+            recognitionGeneration++;
+            paper.invalidate();
+        }
+        class ToolIcon extends View{
+            boolean isEraser;
+            Paint q=new Paint(Paint.ANTI_ALIAS_FLAG);
+            ToolIcon(boolean e){
+                super(MainActivity.this);
+                isEraser=e;
+            }
+            protected void onDraw(Canvas c){
+                float x=getWidth()/2f;
+                float y=getHeight()/2f;
+                q.setColor(erase==isEraser?
+                    (themeId==4?Color.argb(175,255,135,55):BUTTON):
+                    (themeId==4?Color.argb(95,190,205,225):BUTTON));
+                c.drawRoundRect(
+                    new RectF(x-dp(28),y-dp(25),x+dp(28),y+dp(25)),
+                    dp(16),dp(16),q);
+                q.setStyle(Paint.Style.STROKE);
+                q.setStrokeWidth(dp(1));
+                q.setColor(themeId==4?Color.argb(175,225,235,250):keyStroke);
+                c.drawRoundRect(
+                    new RectF(x-dp(28),y-dp(25),x+dp(28),y+dp(25)),
+                    dp(16),dp(16),q);
+                q.setStyle(Paint.Style.FILL);
+                if(isEraser){
+                    q.setColor(themeId==4?Color.rgb(235,240,248):Color.rgb(218,218,220));
+                    c.drawRoundRect(
+                        new RectF(
+                            x-dp(13),y-dp(17),
+                            x+dp(13),y+dp(17)
+                        ),
+                        dp(5),dp(5),q
+                    );
+                    q.setColor(themeId==4?Color.rgb(255,255,255):Color.rgb(245,245,247));
+                    c.drawRoundRect(
+                        new RectF(
+                            x-dp(13),y-dp(17),
+                            x+dp(13),y+dp(4)
+                        ),
+                        dp(5),dp(5),q
+                    );
+                }else{
+                    q.setColor(themeId==4?Color.rgb(235,240,248):Color.rgb(226,226,228));
+                    c.drawRoundRect(
+                        new RectF(
+                            x-dp(6),y-dp(11),
+                            x+dp(6),y+dp(17)
+                        ),
+                        dp(2),dp(2),q
+                    );
+                    Path tip=new Path();
+                    tip.moveTo(x-dp(6),y-dp(11));
+                    tip.lineTo(x,y-dp(19));
+                    tip.lineTo(x+dp(6),y-dp(11));
+                    tip.close();
+                    q.setColor(themeId==4?Color.rgb(255,155,75):Color.rgb(235,207,169));
+                    c.drawPath(tip,q);
+                    q.setColor(DARK);
+                    Path lead=new Path();
+                    lead.moveTo(x,y-dp(19));
+                    lead.lineTo(x-dp(2),y-dp(15));
+                    lead.lineTo(x+dp(2),y-dp(15));
+                    lead.close();
+                    c.drawPath(lead,q);
+                }
+            }
+        }
+    }
+    @Override
+    protected void onDestroy(){
+        if(floatingShown && windowManager!=null && floatingView!=null){
+            try{windowManager.removeViewImmediate(floatingView);}catch(Exception ignored){}
+            floatingShown=false;
+            floatingView=null;
+        }
+        if(ink!=null){
+            if(ink.recognizer!=null)
+                ink.recognizer.close();
+            if(ink.recognizeRunnable!=null)
+                ink.handler.removeCallbacks(ink.recognizeRunnable);
+            if(ink.writeRunnable!=null)
+                ink.handler.removeCallbacks(ink.writeRunnable);
+            if(ink.transferAnimator!=null)
+                ink.transferAnimator.cancel();
+        }
+        super.onDestroy();
+    }
+}
