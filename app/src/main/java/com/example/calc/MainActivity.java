@@ -56,6 +56,9 @@ public class MainActivity extends Activity {
     TextView convertToggle;
     void loadTheme(){
         SharedPreferences prefs=getSharedPreferences("calculator_settings",MODE_PRIVATE);
+        String savedHistory=prefs.getString("history_items","");
+        if(savedHistory!=null&&!savedHistory.isEmpty())
+            for(String item:savedHistory.split("\n"))if(!item.isEmpty())history.add(item);
         darkMode=prefs.getBoolean("dark_mode",false);
         themeId=prefs.getInt("calculator_theme",0);
         // Migrate selections from the previous theme list (which contained Neon).
@@ -577,6 +580,7 @@ public class MainActivity extends Activity {
             hist7.setPadding(dp(10),0,dp(10),0);
             GradientDrawable histBg7=new GradientDrawable();histBg7.setColor(Color.argb(190,255,255,255));histBg7.setCornerRadius(dp(20));histBg7.setStroke(dp(1),Color.WHITE);
             hist7.setBackground(histBg7);
+            hist7.setOnClickListener(v->showHistory());
             modeRow.addView(hist7,new LinearLayout.LayoutParams(-2,dp(30)));
         }
         box.addView(modeRow,new LinearLayout.LayoutParams(-1,themeId==7?dp(42):dp(34)));
@@ -1477,7 +1481,12 @@ public class MainActivity extends Activity {
                     input=fmt(
                         calc(first,Double.parseDouble(input),op)
                     );
-                    history.add(full+" = "+input);
+                    history.add(0,full+" = "+input);
+                    while(history.size()>100)history.remove(history.size()-1);
+                    StringBuilder hb=new StringBuilder();
+                    for(String item:history){if(hb.length()>0)hb.append("\n");hb.append(item);}
+                    getSharedPreferences("calculator_settings",MODE_PRIVATE)
+                        .edit().putString("history_items",hb.toString()).apply();
                     expression=full+" = ";
                     op="";
                     newInput=true;
@@ -1761,6 +1770,8 @@ public class MainActivity extends Activity {
                     }
                 }else if(i==1){
                     history.clear();
+                    getSharedPreferences("calculator_settings",MODE_PRIVATE)
+                        .edit().remove("history_items").apply();
                     Toast.makeText(this,"تاریخچه پاک شد",Toast.LENGTH_SHORT).show();
                 }else{
                     AlertDialog a=new AlertDialog.Builder(this)
@@ -3395,12 +3406,19 @@ public class MainActivity extends Activity {
         // ---------- offline solver ----------
         String normalizeMath(String text){
             if(text==null)return "";
-            String s=text.replace("×","*").replace("÷","/")
+            StringBuilder digits=new StringBuilder();
+            for(char ch:text.toCharArray()){
+                if(ch>='۰'&&ch<='۹')digits.append((char)('0'+ch-'۰'));
+                else if(ch>='٠'&&ch<='٩')digits.append((char)('0'+ch-'٠'));
+                else digits.append(ch);
+            }
+            String s=digits.toString().replace("×","*").replace("÷","/")
                 .replace("／","/").replace("⁄","/").replace("∕","/")
                 .replace("➗","/").replace("−","-").replace("–","-")
                 .replace("—","-").replace("＝","=").replace("²","^2")
                 .replace("³","^3").replace(",",".").replace(" ","")
                 .replace("\n","");
+            while(s.endsWith("="))s=s.substring(0,s.length()-1);
             boolean equation=s.contains("=")&&(s.contains("x")||s.contains("X"));
             boolean function=s.startsWith("y=")||s.startsWith("Y=");
             if(equation||function){
@@ -3409,7 +3427,7 @@ public class MainActivity extends Activity {
                 s=s.replaceAll("([0-9)])(x)","$1*$2");
                 s=s.replaceAll("(x)([(0-9])","$1*$2");
             }else{
-                s=s.replace("x","*").replace("X","*");
+                s=s.replaceAll("([0-9)])[xX]([(0-9])","$1*$2");
             }
             return s;
         }
@@ -3422,6 +3440,16 @@ public class MainActivity extends Activity {
             try{
                 String s=normalizeMath(raw);
                 if(s.startsWith("y="))return "graph";
+                if(!s.contains("=")){
+                    String exact=algebraSimplify(s);
+                    if(exact!=null&&(s.matches(".*[a-z].*")||s.contains("/")))
+                        return exact;
+                }else if(s.matches(".*[ab].*")){
+                    int e2=s.indexOf('=');
+                    String l2=algebraSimplify(s.substring(0,e2));
+                    String r2=algebraSimplify(s.substring(e2+1));
+                    if(l2!=null&&r2!=null)return l2+" = "+r2;
+                }
                 int eq=s.indexOf('=');
                 if(eq>=0){
                     String left=s.substring(0,eq),right=s.substring(eq+1);
@@ -3457,6 +3485,200 @@ public class MainActivity extends Activity {
                 .replace("="," = ").replace("^2","²").replace("^3","³")
                 .replaceAll("\\s+"," ").trim();
         }
+
+        // ---------- exact fraction + algebra (a, b, x) ----------
+        static class Frac{
+            java.math.BigInteger n,d;
+            Frac(long n,long d){this(java.math.BigInteger.valueOf(n),java.math.BigInteger.valueOf(d));}
+            Frac(java.math.BigInteger n,java.math.BigInteger d){
+                if(d.signum()==0)throw new ArithmeticException();
+                if(d.signum()<0){n=n.negate();d=d.negate();}
+                java.math.BigInteger g=n.gcd(d);this.n=n.divide(g);this.d=d.divide(g);
+            }
+            Frac add(Frac o){return new Frac(n.multiply(o.d).add(o.n.multiply(d)),d.multiply(o.d));}
+            Frac mul(Frac o){return new Frac(n.multiply(o.n),d.multiply(o.d));}
+            Frac neg(){return new Frac(n.negate(),d);}
+            boolean zero(){return n.signum()==0;}
+            public String toString(){return d.equals(java.math.BigInteger.ONE)?n.toString():n+"/"+d;}
+        }
+        // polynomial: monomial key "a^2b" -> coefficient
+        java.util.TreeMap<String,Frac> polyConst(Frac f){
+            java.util.TreeMap<String,Frac> m=new java.util.TreeMap<>();
+            if(!f.zero())m.put("",f);return m;
+        }
+        java.util.TreeMap<String,Frac> polyAdd(java.util.TreeMap<String,Frac> a,
+                java.util.TreeMap<String,Frac> b,boolean sub){
+            java.util.TreeMap<String,Frac> r=new java.util.TreeMap<>(a);
+            for(java.util.Map.Entry<String,Frac> e:b.entrySet()){
+                Frac v=sub?e.getValue().neg():e.getValue();
+                Frac old=r.get(e.getKey());
+                Frac sum=old==null?v:old.add(v);
+                if(sum.zero())r.remove(e.getKey());else r.put(e.getKey(),sum);
+            }
+            return r;
+        }
+        String monoMul(String a,String b){
+            java.util.TreeMap<Character,Integer> ex=new java.util.TreeMap<>();
+            for(String s:new String[]{a,b}){
+                int i=0;
+                while(i<s.length()){
+                    char v=s.charAt(i++);int e=1;
+                    if(i<s.length()&&s.charAt(i)=='^'){
+                        i++;int st=i;
+                        while(i<s.length()&&Character.isDigit(s.charAt(i)))i++;
+                        e=Integer.parseInt(s.substring(st,i));
+                    }
+                    ex.put(v,(ex.containsKey(v)?ex.get(v):0)+e);
+                }
+            }
+            StringBuilder sb=new StringBuilder();
+            for(java.util.Map.Entry<Character,Integer> e:ex.entrySet()){
+                sb.append(e.getKey());
+                if(e.getValue()>1)sb.append('^').append(e.getValue());
+            }
+            return sb.toString();
+        }
+        java.util.TreeMap<String,Frac> polyMul(java.util.TreeMap<String,Frac> a,
+                java.util.TreeMap<String,Frac> b){
+            java.util.TreeMap<String,Frac> r=new java.util.TreeMap<>();
+            for(java.util.Map.Entry<String,Frac> x:a.entrySet())
+                for(java.util.Map.Entry<String,Frac> y:b.entrySet()){
+                    String k=monoMul(x.getKey(),y.getKey());
+                    Frac v=x.getValue().mul(y.getValue());
+                    Frac old=r.get(k);
+                    Frac sum=old==null?v:old.add(v);
+                    if(sum.zero())r.remove(k);else r.put(k,sum);
+                }
+            return r;
+        }
+        int monoDegree(String s){
+            int deg=0,i=0;
+            while(i<s.length()){
+                i++;int e=1;
+                if(i<s.length()&&s.charAt(i)=='^'){
+                    i++;int st=i;
+                    while(i<s.length()&&Character.isDigit(s.charAt(i)))i++;
+                    e=Integer.parseInt(s.substring(st,i));
+                }
+                deg+=e;
+            }
+            return deg;
+        }
+        String polyText(java.util.TreeMap<String,Frac> m){
+            if(m.isEmpty())return "0";
+            java.util.ArrayList<String> keys=new java.util.ArrayList<>(m.keySet());
+            java.util.Collections.sort(keys,(x,y)->{
+                int d=monoDegree(y)-monoDegree(x);
+                return d!=0?d:x.compareTo(y);
+            });
+            StringBuilder sb=new StringBuilder();
+            for(String k:keys){
+                Frac c=m.get(k);
+                boolean neg=c.n.signum()<0;
+                Frac abs=new Frac(c.n.abs(),c.d);
+                String coef=k.isEmpty()?abs.toString()
+                    :(abs.n.equals(abs.d)?"":abs.toString());
+                if(sb.length()==0){if(neg)sb.append("-");}
+                else sb.append(neg?" - ":" + ");
+                sb.append(coef).append(k);
+            }
+            return sb.toString();
+        }
+        static class PolyParser{
+            String s;int pos;MainActivity.InkPage outer;
+            PolyParser(String s,MainActivity.InkPage o){this.s=s;outer=o;}
+            java.util.TreeMap<String,Frac> parse(){
+                java.util.TreeMap<String,Frac> v=expr();
+                if(pos<s.length())throw new RuntimeException();
+                return v;
+            }
+            java.util.TreeMap<String,Frac> expr(){
+                java.util.TreeMap<String,Frac> v=term();
+                while(pos<s.length()&&(s.charAt(pos)=='+'||s.charAt(pos)=='-')){
+                    boolean sub=s.charAt(pos++)=='-';
+                    v=outer.polyAdd(v,term(),sub);
+                }
+                return v;
+            }
+            java.util.TreeMap<String,Frac> term(){
+                java.util.TreeMap<String,Frac> v=power();
+                while(pos<s.length()){
+                    char c=s.charAt(pos);
+                    if(c=='*'){pos++;v=outer.polyMul(v,power());}
+                    else if(c=='/'){
+                        pos++;
+                        java.util.TreeMap<String,Frac> d=power();
+                        if(d.size()!=1||!d.containsKey(""))throw new RuntimeException();
+                        Frac dv=d.get("");
+                        v=outer.polyMul(v,outer.polyConst(new Frac(dv.d,dv.n)));
+                    }
+                    else if(c=='('||Character.isLetter(c)){
+                        v=outer.polyMul(v,power());
+                    }
+                    else break;
+                }
+                return v;
+            }
+            java.util.TreeMap<String,Frac> power(){
+                java.util.TreeMap<String,Frac> v=factor();
+                if(pos<s.length()&&s.charAt(pos)=='^'){
+                    pos++;
+                    int st=pos;
+                    if(pos<s.length()&&s.charAt(pos)=='-')pos++;
+                    while(pos<s.length()&&Character.isDigit(s.charAt(pos)))pos++;
+                    int e=Integer.parseInt(s.substring(st,pos));
+                    if(e<0){
+                        if(v.size()!=1||!v.containsKey(""))throw new RuntimeException();
+                        Frac f=v.get("");
+                        v=outer.polyConst(new Frac(f.d,f.n));
+                        e=-e;
+                    }
+                    java.util.TreeMap<String,Frac> r=outer.polyConst(new Frac(1,1));
+                    for(int i=0;i<e;i++)r=outer.polyMul(r,v);
+                    v=r;
+                }
+                return v;
+            }
+            java.util.TreeMap<String,Frac> factor(){
+                if(pos>=s.length())throw new RuntimeException();
+                char c=s.charAt(pos);
+                if(c=='+'){pos++;return factor();}
+                if(c=='-'){pos++;return outer.polyAdd(outer.polyConst(new Frac(0,1)),factor(),true);}
+                if(c=='('){
+                    pos++;
+                    java.util.TreeMap<String,Frac> v=expr();
+                    if(pos>=s.length()||s.charAt(pos)!=')')throw new RuntimeException();
+                    pos++;return v;
+                }
+                if(Character.isLetter(c)){
+                    pos++;
+                    java.util.TreeMap<String,Frac> m=new java.util.TreeMap<>();
+                    m.put(String.valueOf(c),new Frac(1,1));
+                    return m;
+                }
+                int st=pos;boolean dot=false;
+                while(pos<s.length()&&(Character.isDigit(s.charAt(pos))||s.charAt(pos)=='.')){
+                    if(s.charAt(pos)=='.'){if(dot)throw new RuntimeException();dot=true;}
+                    pos++;
+                }
+                if(st==pos)throw new RuntimeException();
+                String num=s.substring(st,pos);
+                int dotAt=num.indexOf('.');
+                if(dotAt<0)return outer.polyConst(new Frac(Long.parseLong(num),1));
+                String digits=num.replace(".","");
+                long den=1;
+                for(int i=dotAt+1;i<num.length();i++)den*=10;
+                return outer.polyConst(new Frac(Long.parseLong(digits),den));
+            }
+        }
+        String algebraSimplify(String s){
+            try{
+                if(s.contains("sin")||s.contains("cos")||s.contains("tan")
+                    ||s.contains("sqrt")||s.contains("log")||s.contains("ln")
+                    ||s.contains("pi"))return null;
+                return polyText(new PolyParser(s,this).parse());
+            }catch(Exception e){return null;}
+        }
         ArrayList<String> buildSteps(String raw){
             ArrayList<String> steps=new ArrayList<>();
             String s=normalizeMath(raw);
@@ -3479,6 +3701,12 @@ public class MainActivity extends Activity {
                 }
                 String work=s;
                 if(eq>=0)work=s.substring(0,eq);
+                String exact=algebraSimplify(work);
+                if(exact!=null&&(work.matches(".*[a-z].*")||work.contains("/"))){
+                    if(!exact.equals(work.replace("*","")))
+                        steps.add(exact.replace("/"," ÷ "));
+                    return steps;
+                }
                 for(int guard=0;guard<10;guard++){
                     String next=reduceOnce(work);
                     if(next==null||next.equals(work))break;
@@ -3691,7 +3919,7 @@ public class MainActivity extends Activity {
             return "x^2";
         }
         class GraphView extends View{
-            String fn;float progress=0f;ValueAnimator anim;
+            String fn;float progress=0f;ValueAnimator anim;double range=10;float pinchDist=0;
             Paint gp=new Paint(Paint.ANTI_ALIAS_FLAG);
             GraphView(String f){super(MainActivity.this);fn=f;}
             void startDrawAnimation(){
@@ -3714,7 +3942,7 @@ public class MainActivity extends Activity {
                 // auto y scale
                 double maxY=1;
                 for(int i=0;i<=100;i++){
-                    double xv=-10+20.0*i/100;
+                    double xv=-range+2*range*i/100;
                     try{double yv=evalWithX(fn,xv);
                         if(!Double.isNaN(yv)&&!Double.isInfinite(yv))
                             maxY=Math.max(maxY,Math.min(Math.abs(yv),1000));
@@ -3723,11 +3951,11 @@ public class MainActivity extends Activity {
                 Path path=new Path();boolean started=false;
                 int total=(int)(220*progress);
                 for(int i=0;i<=total;i++){
-                    double xv=-10+20.0*i/220;
+                    double xv=-range+2*range*i/220;
                     double yv;
                     try{yv=evalWithX(fn,xv);}catch(Exception e){started=false;continue;}
                     if(Double.isNaN(yv)||Double.isInfinite(yv)){started=false;continue;}
-                    float px=cx+(float)(xv/10.0)*(w/2f-dp(8));
+                    float px=cx+(float)(xv/range)*(w/2f-dp(8));
                     float py=cy-(float)(yv/maxY)*(h/2f-dp(10));
                     if(py<-h||py>2*h){started=false;continue;}
                     if(!started){path.moveTo(px,py);started=true;}
@@ -3737,6 +3965,57 @@ public class MainActivity extends Activity {
                 gp.setShader(new LinearGradient(0,0,w,0,LIGHT,DEEP,Shader.TileMode.CLAMP));
                 c.drawPath(path,gp);
                 gp.setShader(null);
+                // roots and extrema markers
+                gp.setStyle(Paint.Style.FILL);
+                gp.setTextSize(dp(11));
+                double prevX=-range,prevY=Double.NaN,prevSlope=Double.NaN;
+                for(int i=1;i<=200;i++){
+                    double xv=-range+2*range*i/200;
+                    double yv;
+                    try{yv=evalWithX(fn,xv);}catch(Exception e){prevY=Double.NaN;continue;}
+                    if(Double.isNaN(yv)||Double.isInfinite(yv)){prevY=Double.NaN;continue;}
+                    if(!Double.isNaN(prevY)){
+                        if(prevY==0||prevY*yv<0){
+                            double lo=prevX,hi=xv;
+                            for(int k=0;k<40;k++){
+                                double mid=(lo+hi)/2;
+                                try{
+                                    if(evalWithX(fn,lo)*evalWithX(fn,mid)<=0)hi=mid;else lo=mid;
+                                }catch(Exception e){break;}
+                            }
+                            double root=(lo+hi)/2;
+                            float px=cx+(float)(root/range)*(w/2f-dp(8));
+                            gp.setColor(ORANGE);
+                            c.drawCircle(px,cy,dp(4),gp);
+                            c.drawText(fmt(root),px+dp(5),cy-dp(6),gp);
+                        }
+                        double slope=(yv-prevY)/(xv-prevX);
+                        if(!Double.isNaN(prevSlope)&&prevSlope*slope<0
+                                &&Math.abs(yv)<maxY){
+                            float px=cx+(float)(xv/range)*(w/2f-dp(8));
+                            float py=cy-(float)(yv/maxY)*(h/2f-dp(10));
+                            gp.setColor(DEEP);
+                            c.drawCircle(px,py,dp(4),gp);
+                            c.drawText("("+fmt(xv)+","+fmt(yv)+")",px+dp(5),py-dp(6),gp);
+                        }
+                        prevSlope=slope;
+                    }
+                    prevX=xv;prevY=yv;
+                }
+            }
+            public boolean onTouchEvent(MotionEvent e){
+                if(e.getPointerCount()==2){
+                    float dx=e.getX(0)-e.getX(1),dy=e.getY(0)-e.getY(1);
+                    float dist=(float)Math.sqrt(dx*dx+dy*dy);
+                    if(e.getActionMasked()==MotionEvent.ACTION_POINTER_DOWN)pinchDist=dist;
+                    else if(e.getActionMasked()==MotionEvent.ACTION_MOVE&&pinchDist>0){
+                        range=Math.max(2,Math.min(30,range*pinchDist/dist));
+                        pinchDist=dist;
+                        invalidate();
+                    }
+                    return true;
+                }
+                return true;
             }
         }
         // ---------- notebook PDF ----------
@@ -3829,11 +4108,45 @@ public class MainActivity extends Activity {
                 recognizerOcr.process(image)
                     .addOnSuccessListener(result->{
                         ArrayList<String> found=new ArrayList<>();
-                        String[] lines=result.getText().split("\n");
-                        for(String line:lines){
+                        ArrayList<String> rawLines=new ArrayList<>();
+                        for(String line:result.getText().split("\n")){
                             String cleaned=line.replace("O","0").trim();
-                            if(solveMath(cleaned)!=null&&!found.contains(cleaned))
-                                found.add(cleaned);
+                            if(!cleaned.isEmpty())rawLines.add(cleaned);
+                        }
+                        // fraction layout: number above, expression middle, number below
+                        if(rawLines.size()>=3){
+                            for(int i=1;i<rawLines.size()-1;i++){
+                                String top=normalizeMath(rawLines.get(i-1));
+                                String mid=normalizeMath(rawLines.get(i));
+                                String bot=normalizeMath(rawLines.get(i+1));
+                                if(top.matches("[0-9]+")&&bot.matches("[0-9]+")
+                                        &&mid.contains("-")){
+                                    int bar=mid.lastIndexOf('-');
+                                    int st=bar;
+                                    while(st>0&&Character.isDigit(mid.charAt(st-1)))st--;
+                                    String whole=mid.substring(st,bar);
+                                    String rebuilt;
+                                    if(!whole.isEmpty()&&st>0
+                                            &&"+-*/(".indexOf(mid.charAt(st-1))>=0)
+                                        rebuilt=mid.substring(0,st)+"("+whole+"+"
+                                            +top+"/"+bot+")"+mid.substring(bar+1);
+                                    else
+                                        rebuilt=mid.substring(0,bar)+"("+top+"/"+bot+")"
+                                            +mid.substring(bar+1);
+                                    if(solveMath(rebuilt)!=null&&!found.contains(rebuilt))
+                                        found.add(rebuilt);
+                                }
+                            }
+                        }
+                        // all lines joined (expression split across lines)
+                        if(found.isEmpty()&&rawLines.size()>1){
+                            String joined="";
+                            for(String line:rawLines)joined+=line;
+                            if(solveMath(joined)!=null)found.add(joined);
+                        }
+                        for(String line:rawLines){
+                            if(solveMath(line)!=null&&!found.contains(line))
+                                found.add(line);
                         }
                         recognizerOcr.close();
                         if(found.isEmpty()){
