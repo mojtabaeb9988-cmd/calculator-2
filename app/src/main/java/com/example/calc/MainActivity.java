@@ -3487,7 +3487,7 @@ public class MainActivity extends Activity {
         }
 
         // ---------- exact fraction + algebra (a, b, x) ----------
-        static class Frac{
+        class Frac{
             java.math.BigInteger n,d;
             Frac(long n,long d){this(java.math.BigInteger.valueOf(n),java.math.BigInteger.valueOf(d));}
             Frac(java.math.BigInteger n,java.math.BigInteger d){
@@ -3584,7 +3584,7 @@ public class MainActivity extends Activity {
             }
             return sb.toString();
         }
-        static class PolyParser{
+        class PolyParser{
             String s;int pos;MainActivity.InkPage outer;
             PolyParser(String s,MainActivity.InkPage o){this.s=s;outer=o;}
             java.util.TreeMap<String,Frac> parse(){
